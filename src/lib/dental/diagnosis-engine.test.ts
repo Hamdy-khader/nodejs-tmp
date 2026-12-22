@@ -9,6 +9,7 @@ import {
   type StatusEntry,
 } from "@/lib/dental/diagnosis-engine";
 import { GENERAL_STATE_IDS } from "@/lib/dental/states";
+import { bridgeConnectors, buildMouthVisuals } from "@/lib/dental/tooth-visual";
 
 // Expected results below were recorded from the reference implementation by
 // applying every diagnosis button to tooth 16 in a known starting state.
@@ -129,6 +130,27 @@ describe("applyDiagnosis on intact and simple teeth", () => {
 });
 
 describe("bridges", () => {
+  it.each([
+    { span: [16, 15, 14, 13], support: 15 },
+    { span: [33, 34, 35, 36], support: 35 },
+  ])("keeps the bridge when a post replaces the filing at $support", ({ span, support }) => {
+    for (const treated of [false, true]) {
+      const start = span.flatMap((id) => tooth(id, 1));
+      const before = treated ? apply(start, [support], [201]).entries : start;
+      const bridge = apply(before, span, [15]).entries;
+      expect(ids(bridge, support)).toBe(treated ? "201.19.15" : "19.15");
+      const after = apply(bridge, [support], [7]).entries;
+      expect(ids(after, support)).toBe(treated ? "201.7.15" : "7.15");
+      const mouth = buildMouthVisuals(after);
+      expect(mouth[support]).toMatchObject({
+        post: { planned: false },
+        crown: { shape: "natural", fill: "gray" },
+        bridge: { planned: false, pontic: false },
+      });
+      expect(bridgeConnectors(span, mouth)).toHaveLength(3);
+    }
+  });
+
   it("files every pillar and keeps the missing tooth as a pontic", () => {
     const start = [...tooth(14, 1), ...tooth(15, 2), ...tooth(16, 1)];
     const result = apply(start, [14, 15, 16], [15]);
@@ -177,6 +199,26 @@ describe("bridges", () => {
 });
 
 describe("automatic filing with stacked findings", () => {
+  it.each([9, 15])("keeps restoration %i when its support changes", (restoration) => {
+    const span = restoration === 15 ? [16, 15, 14] : [15];
+    const start = span.flatMap((id) => tooth(id, 1));
+    const restored = apply(start, span, [restoration]).entries;
+    // A fixture added after the restoration retains the selected fitting.
+    const capped = apply(restored, [15], [11, 12]).entries;
+    expect(ids(capped, 15)).toBe(`11.12.${restoration}`);
+    expect(buildMouthVisuals(capped)[15]).toMatchObject({
+      implant: { planned: false },
+      healingCap: { planned: false },
+      crown: { shape: "natural", fill: "gray" },
+    });
+    const implant = apply(start, [15], [11, 13]).entries;
+    const covered = apply(implant, span, [restoration]).entries;
+    for (const finding of [201, 34]) {
+      const { entries } = apply(covered, [15], [finding]);
+      expect(ids(entries, 15)).toBe(`${finding}.${restoration}`);
+    }
+  });
+
   it("preserves an existing abutment and custom finding when crowning an implant", () => {
     const start = [...tooth(16, 11), { toothId: 16, stateId: 13, title: "Abutment" }];
     const withNote = apply(start, [16], [208], "Review").entries;

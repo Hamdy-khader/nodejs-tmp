@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildToothVisual } from "@/lib/dental/tooth-visual";
 import { LOWER_ROW, UPPER_ROW } from "./Odontogram";
 import { ODONTOGRAM_COLORS as C, ToothGraphic } from "./ToothGraphic";
+import { toothGeometry } from "./tooth-geometry";
 
 // Reference §13 describes layers, colors and markers independently of the SVG paths.
 describe.each([...UPPER_ROW, ...LOWER_ROW])("drawing layers at FDI %i", (toothId) => {
@@ -48,8 +49,26 @@ describe.each([...UPPER_ROW, ...LOWER_ROW])("drawing layers at FDI %i", (toothId
     expect(draw(1, 8).svg).toBe(radix.svg);
     const extraction = draw(1, 33);
     expect(extraction.svg).not.toContain(C.root);
-    const cross = extraction.layer(`path[stroke="${C.plannedLine}"]`);
+    const cross = extraction.layer(`path[stroke="${C.plannedDark}"]`);
     expect(cross?.getAttribute("d")).toMatch(/M.+L.+M.+L/);
+  });
+
+  it("stops the treated canals at the exposed root after post preparation", () => {
+    const covered = toothGeometry(toothId);
+    const exposed = toothGeometry(toothId, true);
+    const prepared = draw(201, 8);
+    expect(prepared.layer("[data-crown]")).toBeNull();
+    for (const line of exposed.canalLines) {
+      expect(prepared.svg).toContain(`d="${line}"`);
+      const start = Number(line.split(" ")[1]);
+      expect(start).toBeLessThanOrEqual(exposed.neckY);
+    }
+    if (toothId % 10 <= 3) {
+      expect(exposed.roots).not.toEqual(covered.roots);
+      expect(prepared.svg).toContain(`d="${exposed.roots[0]}"`);
+    }
+    // Redrawing a covered tooth must not reuse a prepared root from the cache.
+    expect(draw(201, 9).svg).toContain(`d="${covered.canalLines[0]}"`);
   });
 
   it("renders veneers, preparation, impaction, pins and posterior restorations", () => {
@@ -87,6 +106,12 @@ describe.each([...UPPER_ROW, ...LOWER_ROW])("drawing layers at FDI %i", (toothId
       expect(layer("[data-implant] path")).toHaveAttribute("fill", C.prosthesis);
       expect(layer("rect")).toHaveAttribute("fill", C.planned);
       expect(layer("[data-abutment]")).toBeNull();
+    }
+    for (const restoration of [9, 15]) {
+      const covered = draw(12, restoration);
+      expect(covered.layer("[data-implant]")).not.toBeNull();
+      expect(covered.layer("[data-crown]")).toHaveAttribute("fill", C.planned);
+      expect(covered.layer("rect")).toBeNull();
     }
     expect(draw(11, 320).layer("rect")).toHaveAttribute("fill", C.planned);
     expect(draw(9, 302).layer("rect")).toHaveAttribute("stroke-dasharray");

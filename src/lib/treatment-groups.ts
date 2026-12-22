@@ -34,6 +34,8 @@ function treatmentJaw(number: number | undefined): TreatmentItemGroup["jaw"] {
 function displayKey(item: TreatmentItem, splitJaws: boolean): string {
   return JSON.stringify([
     treatmentKey(item),
+    // An edit targets one bridge. Package ownership still uses treatmentKey across bridges and jaws.
+    item.bridgeGroupId,
     splitJaws ? (treatmentJaw(item.toothNumber) ?? item.toothNumber) : null,
   ]);
 }

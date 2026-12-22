@@ -41,7 +41,7 @@ export interface ToothVisual {
   veneerPreparation: boolean;
   impacted: boolean;
   spots: Spot[];
-  bridge?: { planned: boolean; temporary: boolean; pontic: boolean };
+  bridge?: { planned: boolean; temporary: boolean; pontic: boolean; groupIds?: string[] };
   dentures?: { planned: boolean };
   bar?: { planned: boolean };
   attachment?: { planned: boolean };
@@ -55,6 +55,7 @@ export interface PlannedState {
   toothId: number;
   stateId: number;
   extraDiagnosis?: string;
+  bridgeGroupId?: string;
 }
 
 const SURFACE_STATES: Record<number, SpotKind> = {
@@ -122,6 +123,7 @@ function applyState(
   stateId: number,
   planned: boolean,
   extraDiagnosis?: string,
+  bridgeGroupId?: string,
 ) {
   const detailed = !planned && Boolean(extraDiagnosis?.trim());
   const kind = SURFACE_STATES[stateId];
@@ -181,8 +183,17 @@ function applyState(
       return;
     case STATE.post:
     case STATE.postWhite:
-      // Never leave a floating post on an empty socket or over a fixture.
-      if (!visual.naturalRoot) return;
+      // A later diagnosis edit can replace the root beneath an existing
+      // crown with a capped fixture. Replaying the planned post still
+      // replaces that crown with its core, without inventing a root canal.
+      if (!visual.naturalRoot) {
+        if (planned && visual.implant && visual.healingCap && visual.crown.fill === "gray") {
+          visual.healingCap = undefined;
+          visual.crown = { shape: "core", fill: "planned" };
+          clearCrownWork(visual);
+        }
+        return;
+      }
       // The post replaces the natural crown with a build-up core; a crown
       // applied afterwards covers it again.
       visual.post = { planned };
@@ -193,6 +204,7 @@ function applyState(
     case STATE.inlayPreparation:
     case STATE.onlayPreparation:
       if (stateId === STATE.postPreparation) {
+        visual.post = undefined;
         visual.crown = { shape: "none", fill: "white" };
         clearCrownWork(visual);
       }
@@ -209,7 +221,15 @@ function applyState(
         clearCrownWork(visual);
         return;
       }
-      visual.crown = { shape: "filed", fill: planned ? "planned" : "white" };
+      if (stateId === STATE.prosthesisRemoval && visual.post) {
+        // Removing the restoration exposes the original core, including
+        // its colour. Only a later post preparation removes that core.
+        visual.crown = { shape: "core", fill: visual.post.planned ? "planned" : "gray" };
+      } else if (stateId === STATE.prosthesisRemoval && visual.bridge && !visual.bridge.planned) {
+        visual.crown = { shape: "filed", fill: "gray" };
+      } else {
+        visual.crown = { shape: "filed", fill: planned ? "planned" : "white" };
+      }
       clearCrownWork(visual);
       return;
     case STATE.crown:
@@ -226,10 +246,18 @@ function applyState(
       const temporary = stateId === STATE.temporaryProsthesis;
       // A temporary unit or a denture can occupy a socket without a root.
       const pontic = !visual.naturalRoot && !visual.implant;
+      // A support can belong to two overlapping spans. A change of restoration
+      // (such as temporary to permanent) ends the previous memberships.
+      const previous = visual.bridge;
       clearCrownWork(visual);
       visual.present = true;
       visual.extraction = false;
       visual.bridge = { planned, temporary, pontic };
+      if (planned && bridgeGroupId) {
+        const retained =
+          previous?.planned && previous.temporary === temporary ? (previous.groupIds ?? []) : [];
+        visual.bridge.groupIds = [...new Set([...retained, bridgeGroupId])];
+      }
       visual.crown = {
         shape: "natural",
         fill: temporary ? "temporary" : planned ? "planned" : "gray",
@@ -242,8 +270,13 @@ function applyState(
     case STATE.denturesFixed:
     case STATE.denturesPartialPlate:
     case STATE.partialDentures:
-      if (visual.implant) clearCrownWork(visual);
-      else clearSocket(visual);
+      // Planned Overdenture (300) sits over the existing roots and posts.
+      // A missing unit must stay rootless, and diagnostic dentures keep their own base.
+      if (visual.implant || (planned && stateId === STATE.dentures && visual.naturalRoot)) {
+        clearCrownWork(visual);
+      } else {
+        clearSocket(visual);
+      }
       visual.present = true;
       visual.extraction = false;
       visual.dentures = { planned };
@@ -307,11 +340,11 @@ function applyState(
   }
 }
 
-// A preparation always lies under the restoration it is for, even when its row
-// comes after that restoration's row.
+// These preparations lie underneath the restoration even if listed later.
+// Post preparation is different: it clears whichever post and crown are
+// present at that point in the plan.
 const PREPARATIONS: number[] = [
   STATE.filed,
-  STATE.postPreparation,
   STATE.inlayPreparation,
   STATE.onlayPreparation,
   STATE.veneerPreparation,
@@ -357,7 +390,9 @@ export function buildToothVisual(
       (a, b) =>
         Number(!PREPARATIONS.includes(a.stateId)) - Number(!PREPARATIONS.includes(b.stateId)),
     );
-  for (const step of steps) applyState(visual, step.stateId, true, step.extraDiagnosis);
+  for (const step of steps) {
+    applyState(visual, step.stateId, true, step.extraDiagnosis, step.bridgeGroupId);
+  }
   // Any planned step turns the number green, even ones with nothing to draw
   // (impression, custom treatment); otherwise a finding gives a grey circle.
   visual.marker = steps.length
@@ -387,14 +422,22 @@ export function bridgeConnectors(order: number[], visuals: Record<number, ToothV
   for (let index = 0; index < order.length - 1; index++) {
     const left = visuals[order[index]]?.bridge;
     const right = visuals[order[index + 1]]?.bridge;
-    if (left && right && left.planned === right.planned && left.temporary === right.temporary) {
-      links.push({
-        from: order[index],
-        to: order[index + 1],
-        planned: left.planned,
-        temporary: left.temporary,
-      });
-    }
+    if (!left || !right || left.planned !== right.planned || left.temporary !== right.temporary)
+      continue;
+    // Existing diagnoses connect by adjacency; planned spans must share a
+    // selection. Untagged drawings retain the old adjacency convention.
+    if (
+      left.planned &&
+      (left.groupIds || right.groupIds) &&
+      !left.groupIds?.some((id) => right.groupIds?.includes(id))
+    )
+      continue;
+    links.push({
+      from: order[index],
+      to: order[index + 1],
+      planned: left.planned,
+      temporary: left.temporary,
+    });
   }
   return links;
 }

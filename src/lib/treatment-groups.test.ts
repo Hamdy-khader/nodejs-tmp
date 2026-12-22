@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { groupAmountPatches, groupTreatmentItems, treatmentItemsTotal } from "./treatment-groups";
 import { UPPER_TEETH, LOWER_TEETH, type TreatmentItem } from "./patients-store";
+import { treatmentTotals } from "./treatment-pricing";
 
 const tooth = (id: string, toothNumber: number, unitPrice = 265): TreatmentItem => ({
   id,
@@ -9,6 +10,65 @@ const tooth = (id: string, toothNumber: number, unitPrice = 265): TreatmentItem 
   amount: 1,
   unitPrice,
   catalogItemId: "veneer",
+});
+
+describe("independently editable bridges", () => {
+  const bridge = (bridgeGroupId: string, numbers: number[]): TreatmentItem[] =>
+    numbers.map((number) => ({
+      ...tooth(`${bridgeGroupId}-${number}`, number),
+      name: "Bridge",
+      catalogSectionKey: "bridge",
+      catalogItemId: "ceramic-bridge",
+      bridgeGroupId,
+    }));
+
+  it("keeps the two records of a shared pillar in their own rows", () => {
+    const first = bridge("a", [23, 24, 25]);
+    const second = bridge("b", [25, 26, 27]);
+    const items = [...first, ...second];
+    const groups = groupTreatmentItems(items);
+    expect(groups.map((group) => group.items)).toEqual([first, second]);
+    expect(Object.keys(groupAmountPatches(groups[0], 4)!)).toEqual(["a-23", "a-24", "a-25"]);
+    expect(treatmentItemsTotal(items)).toBe(6 * 265);
+  });
+
+  it.each([
+    ["unit", 3180],
+    ["package", 265],
+    ["free", 0],
+    ["in-package", 0],
+  ] as const)("separates adjacent bridges while preserving %s pricing", (priceMode, subtotal) => {
+    const items = [
+      ...bridge("a", [23, 24, 25, 33, 34, 35]),
+      ...bridge("b", [26, 27, 28, 36, 37, 38]),
+    ].map((item) => ({ ...item, priceMode }));
+    const groups = groupTreatmentItems(items);
+    expect(groups.map((group) => group.teeth)).toEqual([
+      [23, 24, 25],
+      [33, 34, 35],
+      [26, 27, 28],
+      [36, 37, 38],
+    ]);
+    if (priceMode === "package") {
+      expect(groups.map((group) => group.packageIncluded)).toEqual([false, true, true, true]);
+      expect(groups.every((group) => group.packageItems?.length === items.length)).toBe(true);
+    }
+    for (const splitJaws of [true, false]) {
+      const report = groupTreatmentItems(items, items, { splitJaws });
+      expect(report).toHaveLength(splitJaws ? 4 : 2);
+      expect(report.reduce((sum, group) => sum + group.total, 0)).toBe(subtotal);
+      const continuation = groupTreatmentItems(items.slice(6), items, { splitJaws });
+      expect(continuation.reduce((sum, group) => sum + group.total, 0)).toBe(
+        priceMode === "unit" ? 1590 : 0,
+      );
+    }
+    expect(
+      treatmentTotals([
+        { id: "v", kind: "visit", items },
+        { id: "d", kind: "discount", mode: "percent", value: 10 },
+      ]),
+    ).toEqual({ subtotal, discount: subtotal / 10, total: subtotal * 0.9 });
+  });
 });
 
 describe("grouped treatments", () => {

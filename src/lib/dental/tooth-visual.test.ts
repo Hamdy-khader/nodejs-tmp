@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatusEntry } from "@/lib/dental/diagnosis-engine";
 import { importedBridgeEntries } from "@/test/fixtures/imported-bridge-chart";
 import { entriesFromApi, entriesToApi } from "./plan-diagnosis";
+import { treatmentState } from "./treatment-engine";
 import {
   bridgeConnectors,
   buildMouthVisuals,
@@ -165,6 +166,55 @@ describe("treatment drawings", () => {
     });
   });
 
+  it("replays the planned core after the root beneath an existing crown changes", () => {
+    const fixture = [at(18, 11), at(18, 12)];
+    const overlay = buildToothVisual(18, [...fixture, at(18, 9)], plan(18, 6));
+    expect(overlay.implant).toBeDefined();
+    expect(overlay.crown).toEqual({ shape: "core", fill: "planned" });
+    expect(overlay.post).toBeUndefined();
+    expect(overlay.healingCap).toBeUndefined();
+    expect(buildToothVisual(18, fixture, plan(18, 6))).toEqual(
+      expect.objectContaining({ crown: { shape: "none", fill: "white" } }),
+    );
+  });
+
+  it("reveals the underlying support when removing a bridge", () => {
+    const existing = [at(15, 201), at(15, 7), at(15, 15)];
+    const stripped = buildToothVisual(15, existing, plan(15, 200));
+    expect(stripped.crown).toEqual({ shape: "core", fill: "gray" });
+    expect(stripped.bridge).toBeUndefined();
+    expect(stripped.rootCanal).toEqual({ planned: false, defective: false });
+    expect(buildToothVisual(15, [at(15, 19), at(15, 15)], plan(15, 200)).crown).toEqual({
+      shape: "filed",
+      fill: "gray",
+    });
+  });
+
+  it("applies repeated post preparation at its position in the plan", () => {
+    const existing = [at(11, 201), at(11, 7), at(11, 15)];
+    const sequence = [200, 315, 15, 200, 8, 6, 9];
+    expect(buildToothVisual(11, existing, plan(11, ...sequence)).post).toEqual({ planned: true });
+    const prepared = buildToothVisual(11, existing, plan(11, ...sequence, 8));
+    expect(prepared.crown.shape).toBe("none");
+    expect(prepared.post).toBeUndefined();
+    const newBridge = buildToothVisual(11, existing, plan(11, ...sequence, 8, 15));
+    expect(newBridge.bridge?.planned).toBe(true);
+    expect(newBridge.post).toBeUndefined();
+    expect(newBridge.rootCanal?.planned).toBe(false);
+  });
+
+  it("clears the existing post during post preparation, even under a later crown", () => {
+    const existing = [at(16, 201), at(16, 7), at(16, 9)];
+    const prepared = buildToothVisual(16, existing, plan(16, 8));
+    expect(prepared.post).toBeUndefined();
+    expect(prepared.crown.shape).toBe("none");
+    const crowned = buildToothVisual(16, existing, plan(16, 8, 9));
+    expect(crowned.post).toBeUndefined();
+    expect(crowned.rootCanal).toMatchObject({ planned: false });
+    expect(crowned.crown.fill).toBe("planned");
+    expect(buildToothVisual(16, existing, plan(16, 8, 6, 9)).post).toEqual({ planned: true });
+  });
+
   it("keeps the crown over a filing whose row comes after it", () => {
     for (const steps of [plan(16, 9, 19), plan(16, 19, 9)]) {
       expect(buildToothVisual(16, [at(16, 1)], steps).crown).toEqual({
@@ -221,8 +271,80 @@ describe("treatment drawings", () => {
   });
 });
 
+describe("planned Overdenture on mixed supports", () => {
+  const arch = [43, 42, 41, 31, 32, 33];
+  const incisors = [42, 41, 31, 32];
+  const stateFor = (catalogItemKey: string) =>
+    treatmentState({ catalogSectionKey: "dentures", catalogGroupKey: "dentures", catalogItemKey });
+
+  it("keeps four treated roots and both implants through partial removal across the midline", () => {
+    // The lower arch from renewal-15 and renewal-21. The implant on 43
+    // already exists, while the implant on 33 replaces a bridge support.
+    const entries = [
+      at(43, 11),
+      at(43, 13),
+      at(43, 15),
+      ...incisors.flatMap((id) => [at(id, 201), at(id, 7), at(id, 15)]),
+      at(33, 19),
+      at(33, 15),
+    ];
+    const work = [
+      ...incisors.flatMap((id) => plan(id, 200, 315, 9)),
+      ...plan(33, 200, 315, 33, 11, 12, 13, 9, 15),
+      ...arch.flatMap((id) => plan(id, stateFor("overdenture"))),
+    ];
+    const mouth = buildMouthVisuals(entries, work);
+    expect(dentureRuns(arch, mouth)).toEqual([{ teeth: arch, planned: true }]);
+    expect(bridgeConnectors(arch, mouth)).toEqual([]);
+    expect(mouth[43]).toMatchObject({ implant: { planned: false }, abutment: { planned: false } });
+    expect(mouth[33]).toMatchObject({ implant: { planned: true }, abutment: { planned: true } });
+    for (const id of incisors) {
+      expect(mouth[id]).toMatchObject({
+        naturalRoot: true,
+        rootCanal: { planned: false },
+        post: { planned: false },
+        crown: { shape: "natural", fill: "planned" },
+      });
+    }
+
+    const removed = buildMouthVisuals(entries, [...work, ...plan(41, 200), ...plan(31, 200)]);
+    expect(dentureRuns(arch, removed).map((run) => run.teeth)).toEqual([
+      [43, 42],
+      [32, 33],
+    ]);
+    for (const id of [41, 31]) {
+      expect(removed[id]).toMatchObject({
+        naturalRoot: true,
+        rootCanal: { planned: false },
+        post: { planned: false },
+        crown: { shape: "core" },
+      });
+    }
+    for (const id of [43, 42, 32, 33]) expect(removed[id]).toEqual(mouth[id]);
+  });
+
+  it("distinguishes the plural catalog item and keeps unsupported sockets rootless", () => {
+    expect(stateFor("overdenture")).toBe(300);
+    expect(stateFor("overdentures")).toBe(303);
+    for (const id of [300, 303]) {
+      expect(buildToothVisual(41, [at(41, 2)], plan(41, id)).naturalRoot).toBe(false);
+      expect(buildToothVisual(41, [], plan(41, 33, id)).naturalRoot).toBe(false);
+    }
+  });
+});
+
 describe("links between teeth", () => {
   const order = [18, 17, 16, 15, 14, 13];
+
+  it("still connects adjacent diagnostic bridges from separate selections", () => {
+    const entries = order.map((toothId, index) => ({
+      toothId,
+      stateId: 15,
+      ts: index < 3 ? 1 : 2,
+    }));
+    const visuals = buildMouthVisuals(entries);
+    expect(bridgeConnectors(order, visuals).map((link) => link.from)).toEqual([18, 17, 16, 15, 14]);
+  });
 
   it("connects neighbouring bridge units", () => {
     const entries = [at(14, 19), at(14, 15), at(15, 2), at(15, 15), at(16, 19), at(16, 15)];

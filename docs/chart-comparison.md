@@ -22,3 +22,17 @@ The report compares the two arches as rendered, including spaces between adjacen
 After reviewing the comparison, run `npm run compare:charts -- --record` to store the current per-tooth errors in `.chart-references/baseline.json`. This replaces the local baseline. Use `npm run compare:charts -- --check` after changes. It fails if a recorded image changes or goes missing, or any recorded position has greater mean error. Keep browser and operating system versions consistent for this check. New references enter the baseline only when you record again. Neither mode treats missing images as matches.
 
 To extend coverage, add a stable scene id and ordered actions to `scenes.tsx`. Reuse a selection across the arch for independent single-tooth actions. For interacting teeth, keep natural roots, absent teeth, and implants separate. Use new ids when inputs change so earlier captures cannot silently become references for different actions. Keep one small regression test for any confirmed discrepancy.
+
+### Replaying layered restorations
+
+Open a step directly with a fragment such as `index.html#supports-07/16`. The last number is the FDI position to enlarge. A scene with `setup` first replays the preceding actions without emitting duplicate frames. Read the setup as well as the numbered actions when capturing a matching chart.
+
+| Scene | What to inspect |
+| --- | --- |
+| `supports-07` and `supports-08` | Posts under crowns, two implant abutments and the two links removed by standalone crowns. |
+| `matrix-09` | Adding a diagnosis post under an existing bridge keeps the bridge on 15 and 35. |
+| `overlay-10` and `overlay-13` | A treatment post replaces the unit. Separately selected bridges stop at 25 and start again at 26. |
+| `layered-15` | A crown on 47 detaches it from 48. Check that the fixture is still visible. |
+| `renewal-01` through `renewal-22` | Start another empty plan on the final matrix diagnosis. Compare removal, temporary units, extractions, replacement implants, an overdenture, and post preparation after a crown. |
+
+Each planned bridge selection has an identifier saved on its per-tooth items. The visual engine uses shared membership for overlapping spans. Older plans without identifiers can only infer groups from consecutive items of one type within a visit. A single legacy run can represent multiple original selections.

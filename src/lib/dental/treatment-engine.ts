@@ -343,12 +343,22 @@ export function itemsForEntry(
     byJaw(teeth).flatMap((jaw) => jaw.map(make).filter((item): item is NewItem => !!item));
   switch (entry.kind) {
     case "item":
-      return teeth.length
-        ? perJaw((tooth) => catalogItem(entry.entry, tooth))
-        : [catalogItem(entry.entry)];
     case "type": {
-      const first = groupEntries(sections, entry.sectionKey, entry.groupKey)[0];
-      return first ? perJaw((tooth) => catalogItem(first, tooth)) : [];
+      const selected =
+        entry.kind === "item"
+          ? entry.entry
+          : groupEntries(sections, entry.sectionKey, entry.groupKey)[0];
+      if (!selected) return [];
+      if (!teeth.length && entry.kind === "item") return [catalogItem(selected)];
+      const items = perJaw((tooth) => catalogItem(selected, tooth));
+      if (selected.sectionKey === "bridge" || selected.item.key === "temporary-bridge") {
+        // One click may create several per-tooth items, all on the same bridge.
+        const id =
+          globalThis.crypto?.randomUUID?.() ??
+          Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        for (const item of items) item.bridgeGroupId = id;
+      }
+      return items;
     }
     case "roots": {
       const types = groupEntries(sections, "root-canal-treatment", "root-canal-treatment");
@@ -589,9 +599,29 @@ export function plannedStates(rows: TreatmentRow[]): PlannedState[] {
   const out: PlannedState[] = [];
   for (const row of rows) {
     if (row.kind !== "visit") continue;
+    // Older plans have no selection IDs. Only infer a span within a contiguous
+    // run of one bridge type in one visit. Never carry it into another visit.
+    let legacy: { key: string; id: string } | undefined;
     for (const item of row.items) {
-      if (item.toothNumber == null) continue;
-      out.push({ toothId: item.toothNumber, stateId: treatmentState(item) });
+      if (item.toothNumber == null) {
+        legacy = undefined;
+        continue;
+      }
+      const stateId = treatmentState(item);
+      const step: PlannedState = { toothId: item.toothNumber, stateId };
+      if (stateId === STATE.bridge || stateId === STATE.temporaryProsthesis) {
+        if (item.bridgeGroupId) {
+          step.bridgeGroupId = item.bridgeGroupId;
+          legacy = undefined;
+        } else {
+          const key = sameTreatment(item);
+          if (key !== legacy?.key) legacy = { key, id: `legacy:${row.id}:${item.id}` };
+          step.bridgeGroupId = legacy.id;
+        }
+      } else {
+        legacy = undefined;
+      }
+      out.push(step);
     }
   }
   return out;

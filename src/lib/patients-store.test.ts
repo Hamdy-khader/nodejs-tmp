@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bridgeConnectors, buildMouthVisuals } from "@/lib/dental/tooth-visual";
+import { plannedStates } from "@/lib/dental/treatment-engine";
 
 const patientsListMock = vi.fn();
 const patientsCreateMock = vi.fn();
@@ -204,6 +206,44 @@ describe("patients-store", () => {
     await act(async () => { await mod.patientsStore.removeXray("plan-1", "x"); });
     expect(result.current[0].xrays?.map(xray => xray.id)).toEqual(["y"]);
     expect(deleteXrayMock).toHaveBeenCalledWith("plan-1", "x");
+  });
+
+  it("keeps adjacent bridges separate after saving and reloading the same treatment", async () => {
+    const plan = { id: "plan-1", patient_id: "p-1" };
+    plansListMock.mockResolvedValueOnce([plan]);
+    const { patientsStore } = await loadModule();
+    await patientsStore.ensurePlanFor("p-1");
+    const teeth = [16, 15, 14, 13];
+    const items = teeth.map((toothNumber, i) => ({
+      id: String(toothNumber),
+      toothNumber,
+      name: "Bridge",
+      catalogSectionKey: "bridge",
+      bridgeGroupId: i < 2 ? "first" : "second",
+      amount: 1,
+      unitPrice: 100,
+    }));
+    vi.useFakeTimers();
+    const save = patientsStore.setTreatments(plan.id, [{ id: "v", kind: "visit", items }]);
+    await vi.advanceTimersByTimeAsync(500);
+    await save;
+    const saved = setRowsMock.mock.calls[0][1];
+    expect(saved[0].items).toMatchObject(
+      items.map(({ toothNumber, bridgeGroupId }) => ({
+        tooth_number: toothNumber,
+        bridge_group_id: bridgeGroupId,
+      })),
+    );
+
+    plansListMock.mockResolvedValueOnce([{ ...plan, treatment_rows: saved }]);
+    const fresh = await loadModule();
+    const reloaded = await fresh.patientsStore.ensurePlanFor("p-1");
+    expect(reloaded.treatments).toMatchObject([{ items }]);
+    const mouth = buildMouthVisuals([], plannedStates(reloaded.treatments!));
+    expect(bridgeConnectors(teeth, mouth).map(({ from, to }) => [from, to])).toEqual([
+      [16, 15],
+      [14, 13],
+    ]);
   });
 
   it("preserves price modes and other visits when editing assigned teeth", async () => {

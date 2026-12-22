@@ -36,6 +36,8 @@ export interface TreatmentItem {
   catalogGroupKey?: string;
   catalogItemId?: string;
   catalogItemKey?: string;
+  /** Teeth placed as a single bridge share this identifier across saves. */
+  bridgeGroupId?: string;
   toothNumber?: number;
   amount: number;
   unitPrice: number;
@@ -205,6 +207,7 @@ function toTreatmentItem(raw: Record<string, unknown>): TreatmentItem {
     catalogGroupKey: raw.catalog_group_key ? String(raw.catalog_group_key) : undefined,
     catalogItemId: raw.catalog_item_id ? String(raw.catalog_item_id) : undefined,
     catalogItemKey: raw.catalog_item_key ? String(raw.catalog_item_key) : undefined,
+    bridgeGroupId: raw.bridge_group_id ? String(raw.bridge_group_id) : undefined,
     toothNumber:
       raw.tooth_number === null || raw.tooth_number === undefined
         ? undefined
@@ -425,6 +428,7 @@ function serializeTreatmentRows(treatments: TreatmentRow[]) {
             catalog_group_key: item.catalogGroupKey ?? null,
             catalog_item_id: item.catalogItemId ?? null,
             catalog_item_key: item.catalogItemKey ?? null,
+            bridge_group_id: item.bridgeGroupId ?? null,
             name: item.name,
             tooth_number: item.toothNumber ?? null,
             amount: item.amount,

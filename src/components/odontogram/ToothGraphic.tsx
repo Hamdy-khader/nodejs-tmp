@@ -16,7 +16,7 @@ export const ODONTOGRAM_COLORS = {
   compositeLine: "#9E9E9E",
   planned: "#88DD88",
   plannedLine: "#426B4A",
-  plannedDark: "#2F8A2F",
+  plannedDark: "#009E00",
   discolored: "#F9D6A3",
   temporary: "#F6D7AE",
   impacted: "#F2A1B3",
@@ -141,10 +141,13 @@ function Implant({
 }) {
   const fill = planned ? C.planned : detailed ? C.caries : C.prosthesis;
   const line = planned ? C.plannedLine : detailed ? C.cariesLine : C.outline;
-  const top = g.neckY - 1;
-  const bottom = top - 41;
+  const top = g.fixtureTop;
+  const bottom = top - 39.5;
   const half = 6.2;
-  const threads = Array.from({ length: 7 }, (_, index) => top - 4 - index * 5.2);
+  // The lower jaw is vertically flipped by the parent group. Threads keep
+  // the same slope in each half of the chart across the two jaws.
+  const slope = g.upper ? 1.4 : -1.4;
+  const threads = Array.from({ length: 6 }, (_, index) => top - 6 - index * 5.3);
   return (
     <g data-implant={layer === "fixture" ? "true" : undefined} data-implant-layer={layer}>
       {layer === "fixture" && (
@@ -158,7 +161,7 @@ function Implant({
           {threads.map((y, i) => (
             <path
               key={y}
-              d={`M${g.cx - half + 0.4 + i * 0.32} ${y + 1.4} L${g.cx + half - 0.6 - i * 0.32} ${y - 1.4}`}
+              d={`M${g.cx - half + 0.4 + i * 0.32} ${y + slope} L${g.cx + half - 0.6 - i * 0.32} ${y - slope}`}
               stroke={line}
               strokeWidth={0.7}
             />
@@ -196,12 +199,13 @@ function Implant({
  * dentist would picture them.
  */
 export function ToothGraphic({ visual }: { visual: ToothVisual }) {
-  const g = toothGeometry(visual.toothId);
+  const g = toothGeometry(visual.toothId, visual.naturalRoot && visual.crown.shape === "none");
   const flip = g.upper ? "" : `translate(0 ${VIEW_H}) scale(1 -1)`;
   const mirror = g.mirrored ? `translate(${VIEW_W} 0) scale(-1 1)` : "";
   const transform = [flip, mirror].filter(Boolean).join(" ") || undefined;
   const { crown } = visual;
   const showCrown = visual.present && crown.shape !== "none";
+  const outline = visual.naturalRoot && g.molarCrown ? g.molarCrown : g.crown;
   const crownPath =
     crown.shape === "worn"
       ? g.worn
@@ -213,7 +217,7 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
             ? g.core
             : crown.shape === "telescopic"
               ? g.telescopic
-              : g.crown;
+              : outline;
   const crownColor = crown.detailed
     ? C.caries
     : crown.shape === "core"
@@ -236,9 +240,9 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
       <g transform={transform}>
         {visual.extraction && (
           <path
-            d={`M${g.cx - 5} ${g.edgeY - 18} L${g.cx + 5} ${g.edgeY - 8} M${g.cx + 5} ${g.edgeY - 18} L${g.cx - 5} ${g.edgeY - 8}`}
-            stroke={C.plannedLine}
-            strokeWidth={2.4}
+            d="M15.5 48.5 L24.5 57.5 M24.5 48.5 L15.5 57.5"
+            stroke={C.plannedDark}
+            strokeWidth={2.1}
             strokeLinecap="round"
           />
         )}
@@ -259,9 +263,6 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
           visual.naturalRoot &&
           !visual.rootCanal &&
           g.canals.map((canal, index) => <path key={index} d={canal} fill={C.canal} />)}
-        {visual.present && visual.naturalRoot && crown.shape === "none" && (
-          <path d={g.radixCap} fill="none" stroke={C.outline} strokeWidth={0.9} />
-        )}
         {visual.implant && (
           <Implant
             layer="fixture"
@@ -283,12 +284,12 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
               fill="none"
               stroke={
                 visual.rootCanal?.planned
-                  ? C.plannedLine
+                  ? C.plannedDark
                   : visual.rootCanal?.defective
                     ? C.cariesLine
                     : C.metal
               }
-              strokeWidth={1.5}
+              strokeWidth={visual.rootCanal?.planned ? 2.1 : 1.5}
               strokeLinecap="round"
             />
           ))}
@@ -341,7 +342,7 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
               ))}
             {visual.veneer && (
               <path
-                d={g.crown}
+                d={outline}
                 fill="none"
                 stroke={
                   visual.veneer.planned
@@ -356,7 +357,7 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
             )}
             {visual.veneerPreparation && (
               <path
-                d={g.crown}
+                d={outline}
                 fill="none"
                 stroke={C.veneerPreparation}
                 strokeWidth={2}
@@ -375,17 +376,15 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
             onePhase={visual.implant.onePhase}
             abutment={!!visual.abutment}
             abutmentPlanned={!!visual.abutment?.planned}
-            cap={!!visual.healingCap}
+            cap={!!visual.healingCap && !showCrown}
             capPlanned={!!visual.healingCap?.planned}
           />
         )}
         {/* The post and its core stay visible through a crown placed over them. */}
         {visual.post && (
           <g fill={visual.post.planned ? C.plannedDark : C.metal}>
-            <path
-              d={`M${g.cx - 1.5} ${g.neckY + 2} L${g.cx - 1} ${g.neckY - 20} L${g.cx + 1} ${g.neckY - 20} L${g.cx + 1.5} ${g.neckY + 2} Z`}
-            />
-            {crown.shape !== "core" && showCrown && <path d={g.core} opacity={0.9} />}
+            <path data-post="true" d={g.post} />
+            {crown.shape !== "core" && showCrown && <path d={g.core} />}
           </g>
         )}
         {visual.bar && (

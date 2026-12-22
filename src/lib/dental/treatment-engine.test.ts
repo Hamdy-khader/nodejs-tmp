@@ -14,6 +14,7 @@ import {
 import type { TreatmentItem, TreatmentRow } from "@/lib/patients-store";
 import type { PriceSection } from "@/lib/pricelist-store";
 import { groupTreatmentItems } from "@/lib/treatment-groups";
+import { bridgeConnectors, buildMouthVisuals } from "./tooth-visual";
 
 const item = (key: string, name: string, price: number) => ({ id: key, key, name, price });
 const group = (key: string, items: ReturnType<typeof item>[]) => ({
@@ -272,6 +273,58 @@ describe("autocorrect", () => {
     expect(visitOf(again).map((created) => created.id)).toEqual(
       visitOf(rows).map((created) => created.id),
     );
+  });
+});
+
+describe("planned bridge boundaries", () => {
+  const order = [23, 24, 25, 26, 27, 28];
+  const bridge = button("Bridge").face!;
+  const links = (rows: TreatmentRow[]) =>
+    bridgeConnectors(order, buildMouthVisuals([], plannedStates(rows))).map((link) => link.from);
+
+  it.each([bridge, entry("Dentures", "Temporary Bridge")])(
+    "keeps consecutive $label selections separate in the same visit",
+    (target) => {
+      const first = add([], target, [23, 24, 25]);
+      const rows = add(first, target, [26, 27, 28]);
+      expect(links(rows)).toEqual([23, 24, 26, 27]);
+      expect(links(autocorrect(rows, SECTIONS, [], makeId))).toEqual([23, 24, 26, 27]);
+    },
+  );
+
+  it("retains both spans at a shared support until a crown replaces it", () => {
+    const first = add([], bridge, [23, 24, 25]);
+    const both = add(first, bridge, [25, 26, 27]);
+    expect(links(both)).toEqual([23, 24, 25, 26]);
+    const crowned = add(both, button("Crown").face!, [25]);
+    expect(links(crowned)).toEqual([23, 26]);
+    expect(links(add(crowned, bridge, [25, 26, 27]))).toEqual([23, 25, 26]);
+  });
+
+  it("uses separate contiguous runs for visits saved without bridge IDs", () => {
+    const legacy = (teeth: number[]) =>
+      teeth.map((toothNumber) => ({
+        id: makeId(),
+        name: "Bridge",
+        amount: 1,
+        unitPrice: 0,
+        catalogSectionKey: "bridge",
+        toothNumber,
+      }));
+    const first = legacy([23, 24]);
+    const next = legacy([25, 26]);
+    const other = {
+      ...first[0],
+      id: makeId(),
+      name: "Crown",
+      catalogSectionKey: "crown",
+      toothNumber: 11,
+    };
+    const rows: TreatmentRow[] = [
+      { id: "a", kind: "visit", items: [...first, other, ...next] },
+      { id: "b", kind: "visit", items: legacy([27, 28]) },
+    ];
+    expect(links(rows)).toEqual([23, 25, 27]);
   });
 });
 

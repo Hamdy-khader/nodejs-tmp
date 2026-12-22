@@ -79,7 +79,8 @@ const PRUNE: Record<number, Prune> = {
   18: { keepOnly: [208, 4, 5, 3, 201, 34, ...L] },
   29: { keepOnly: [208, 201, 34, ...L] },
   31: { keepOnly: [208, ...L] },
-  7: { keepOnly: [208, 201, 9, ...L] },
+  // A post replaces the filing under an existing crown or bridge.
+  7: { keepOnly: [208, 201, 9, 15, ...L] },
   26: { keepOnly: [208, 201, ...L] },
   10: { keepOnly: [208, 9, 15, ...L] },
   11: { keepOnly: [208, 9, 15, ...L] },
@@ -136,7 +137,15 @@ function prune(entries: StatusEntry[], toothId: number, stateId: number) {
   const kept = own.filter((entry) => !rule.remove.includes(entry.stateId));
   const removedImplantLike =
     rule.addIntactWhenRemoved && own.some((entry) => IMPLANT_LIKE.includes(entry.stateId));
-  const intact = removedImplantLike && !kept.some((entry) => entry.stateId === STATE.intact);
+  // Restoring the root does not make an existing crown or bridge intact.
+  const intact =
+    removedImplantLike &&
+    !kept.some(
+      (entry) =>
+        entry.stateId === STATE.intact ||
+        entry.stateId === STATE.crown ||
+        entry.stateId === STATE.bridge,
+    );
   return [...others, ...(intact ? [{ toothId, stateId: STATE.intact }] : []), ...kept];
 }
 

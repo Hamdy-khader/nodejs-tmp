@@ -55,7 +55,9 @@ describe("additional diagnosis colors", () => {
         [{ toothId: 16, stateId }],
       );
       const svg = renderToStaticMarkup(<ToothGraphic visual={visual} />);
-      expect(svg).toContain(ODONTOGRAM_COLORS.plannedLine);
+      expect(svg).toContain(
+        stateId === 201 ? ODONTOGRAM_COLORS.plannedDark : ODONTOGRAM_COLORS.plannedLine,
+      );
       expect(svg).not.toContain(ODONTOGRAM_COLORS.caries);
     }
   });

@@ -208,10 +208,11 @@
       const sequence = frames.filter(f => sceneId(f) === scene.value);
       step.replaceChildren();
       byId("steps").replaceChildren();
-      sequence.forEach((f, i) => {
-        const label = (i + 1) + " · " + f.label;
+      sequence.forEach(f => {
+        const number = Number(f.id.split("-").at(-1));
+        const label = number + " · " + f.label;
         if (visible(f)) step.add(new Option(label, f.id));
-        const button = node("button", i + 1, f.reference ? "available" : "");
+        const button = node("button", number, f.reference ? "available" : "");
         button.title = label;
         button.setAttribute("aria-label", label);
         button.disabled = !visible(f);
@@ -292,6 +293,24 @@
     step.onchange = () => render();
     tooth.onchange = zoom;
     updateChoices();
+    // A review link can open a recorded step and a particular FDI position.
+    function openFrame() {
+      const [id, position] = location.hash.slice(1).split("/");
+      const frame = frames.find(f => f.id === id);
+      if (!frame) return;
+      filter.value = "all";
+      updateChoices();
+      scene.value = sceneId(frame);
+      updateChoices();
+      step.value = id;
+      render(true);
+      if (positions.includes(Number(position))) {
+        tooth.value = position;
+        zoom();
+      }
+    }
+    window.addEventListener("hashchange", openFrame);
+    openFrame();
   </script>
 </body>
 </html>

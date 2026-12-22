@@ -828,7 +828,7 @@ function ItemRow({
             </span>
           ))}
         </button>
-        {group.packageItems?.some(entry => !group.items.includes(entry)) && <span className="text-muted-foreground">Shared package across both jaws</span>}
+        {group.packageItems?.some(entry => !group.items.includes(entry)) && <span className="text-muted-foreground">Shared package</span>}
       </div>
       <div className="flex items-center justify-end gap-1">
         <Input

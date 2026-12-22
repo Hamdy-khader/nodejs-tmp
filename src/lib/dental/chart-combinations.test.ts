@@ -59,6 +59,8 @@ describe("restoration layers across 32 FDI positions", () => {
       const rendered = svg(restored);
       expect(rendered, where).toContain('data-crown="natural"');
       for (const line of geometry.canalLines) expect(rendered, where).toContain(`d="${line}"`);
+      expect(geometry.post.match(/M/g), where).toHaveLength(tooth % 10 >= 6 ? 2 : 1);
+      expect(rendered, where).toContain(`data-post="true" d="${geometry.post}"`);
       expect(rendered.indexOf(`d="${geometry.core}"`), where).toBeGreaterThan(
         rendered.indexOf("data-crown="),
       );
@@ -209,6 +211,40 @@ describe("restoration transitions", () => {
     [[201], [7], [9]],
   ];
   const actions = [33, 6, 9, 11, 12, 13, 15, 200, 201, 300, 315];
+  // Exercise every ordered triple, including repeated clicks. These are
+  // structural invariants, independent of the screenshot comparison.
+  it.each(teeth)("checks stacked treatment triples at FDI %i", (toothId) => {
+    const sequenceIds = [...actions, 8];
+    const arch = upper.includes(toothId) ? upper : lower;
+    const span = arch.slice(Math.max(0, arch.indexOf(toothId) - 1), arch.indexOf(toothId) + 2);
+    let checked = 0;
+    for (const buttons of diagnoses) {
+      let entries: StatusEntry[] = [];
+      for (const ids of buttons) entries = diagnose(entries, span, ...ids);
+      for (const a of sequenceIds) {
+        for (const b of sequenceIds) {
+          for (const c of sequenceIds) {
+            const tooth = buildToothVisual(toothId, entries, steps(toothId, a, b, c));
+            if (
+              (tooth.bridge && tooth.dentures) ||
+              (tooth.abutment && (!tooth.implant || tooth.healingCap)) ||
+              (tooth.healingCap && !tooth.implant) ||
+              (tooth.implant && tooth.naturalRoot) ||
+              (!tooth.naturalRoot && (tooth.post || tooth.rootCanal)) ||
+              (tooth.extraction && tooth.present) ||
+              (tooth.bridge && (!tooth.present || tooth.crown.shape !== "natural")) ||
+              ((c === 15 || c === 315) && !tooth.bridge?.planned) ||
+              ([33, 9, 11, 12, 200, 300].includes(c) && tooth.bridge)
+            ) {
+              throw Error(JSON.stringify({ toothId, buttons, sequence: [a, b, c], tooth }));
+            }
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBe(diagnoses.length * sequenceIds.length ** 3);
+  });
   // Check every one-step prefix before trying pairs. A failure gives a shortest
   // reproducer, including missing + post [2] → [6] and extraction → post [33,6].
   const sequences = [

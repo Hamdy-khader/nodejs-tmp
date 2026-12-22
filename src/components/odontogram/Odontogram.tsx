@@ -30,7 +30,7 @@ const C = ODONTOGRAM_COLORS;
 
 // The denture gum runs at one height across the row, just above the crowns.
 function gumLevel(upper: boolean) {
-  return upper ? "57%" : "43%";
+  return upper ? "70%" : "30%";
 }
 
 // Keep a common connector height across the arch, even between unlike
@@ -50,12 +50,12 @@ function Connector({
     <svg
       aria-hidden="true"
       className="pointer-events-none absolute left-1/2 h-[8%] w-full -translate-y-1/2 overflow-visible"
-      style={{ top: upper ? "78%" : "21%" }}
+      style={{ top: upper ? "79%" : "21%" }}
       viewBox="0 0 20 6"
       preserveAspectRatio="none"
       data-bridge-connector="true"
     >
-      <path d={path} fill="none" stroke={C.outline} strokeWidth={4} />
+      <path d={path} fill="none" stroke={C.outline} strokeWidth={3.6} />
       <path d={path} fill="none" stroke={color} strokeWidth={2} />
     </svg>
   );
@@ -83,9 +83,9 @@ function DentureBase({
       )}
       style={{
         top: gumLevel(upper),
-        height: "9%",
+        height: "13%",
         background: C.gum,
-        borderColor: planned ? C.plannedLine : C.gumLine,
+        borderColor: planned ? C.outline : C.gumLine,
       }}
       data-denture-base="true"
     />
