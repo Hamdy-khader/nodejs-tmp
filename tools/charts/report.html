@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مقارنة رسومات الأسنان · Treatly</title>
+  <style>
+    :root {
+      --ink: #163046; --muted: #526979; --line: #d9e3e9;
+      --teal: #006b63; --quiet: #e2f4f1; --focus: #ac5200;
+      color: var(--ink); background: #f2f6f8;
+      font: 15px/1.65 "Segoe UI", Tahoma, Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    * { box-sizing: border-box }
+    body, h1, h2, p, figure { margin: 0 }
+    button, select { color: inherit; font: inherit; cursor: pointer }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+    main { max-width: 1216px; margin: auto; padding: 28px 24px 44px }
+    header, .line, .timeline, .coverage { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    header, .line { justify-content: space-between }
+    header { margin-bottom: 22px }
+    h1 { font-size: clamp(23px, 3vw, 30px); line-height: 1.4 }
+    h2 { font-size: 18px }
+    .brand { color: var(--teal); font-weight: 700; letter-spacing: .03em; text-align: right }
+    .coverage { gap: 22px; font-size: 14px; color: var(--muted) }
+    .coverage strong { display: block; font-size: 26px; line-height: 1.2; color: var(--ink) }
+    .coverage div + div { border-inline-start: 1px solid #c7d5dd; padding-inline-start: 22px }
+    .panel {
+      background: white; border: 1px solid var(--line); border-radius: 15px;
+      padding: 20px; box-shadow: 0 2px 4px #17324b05; min-width: 0;
+    }
+    .controls { display: grid; grid-template-columns: 1fr 1.65fr 1.35fr; gap: 16px }
+    label { display: grid; gap: 5px; font-size: 14px; color: var(--muted); min-width: 0 }
+    select {
+      width: 100%; padding: 8px 10px; background: white; border-radius: 8px;
+      border: 1px solid #bdcdd6; color: var(--ink); font-size: 15px; min-height: 42px;
+    }
+    .timeline { gap: 7px; margin-top: 16px; color: var(--muted); font-size: 14px }
+    #steps { display: flex; flex-wrap: wrap; gap: 6px }
+    #steps button {
+      position: relative; border: 1px solid var(--line); border-radius: 8px; background: white;
+      width: 36px; height: 36px; font-weight: 600;
+    }
+    #steps button:disabled { opacity: .45; cursor: default }
+    #steps button:enabled:hover { border-color: var(--teal) }
+    #steps [aria-current=step] { color: white; background: var(--teal) }
+    .dot, #steps .available::before {
+      content: ""; display: inline-block; width: 7px; height: 7px; background: #128f80;
+      border-radius: 50%; box-shadow: 0 0 0 2px white;
+    }
+    #steps .available::before { position: absolute; top: 0; right: 0 }
+    .legend { margin-inline-start: auto }
+    .legend .dot { margin-inline-end: 6px }
+    .layout { display: grid; grid-template-columns: minmax(0, 716px) minmax(320px, 1fr); gap: 18px; align-items: start; margin-top: 18px }
+    .tag { color: var(--teal); background: var(--quiet); border-radius: 6px; padding: 2px 9px; font-size: 14px }
+    #frameId { font-size: 13px; color: var(--muted); margin-inline-end: 8px }
+    .note, small { color: var(--muted); font-size: 14px }
+    .note { margin-top: 5px }
+    .blank { background: #f4f7f9; padding: 14px; border-radius: 8px; margin-top: 18px }
+    .jaw { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 13px }
+    .jaw figcaption { font-size: 15px; font-weight: 700; margin-bottom: 6px }
+    .map { position: relative; padding: 26px 0; max-width: 672px; margin: auto; direction: ltr }
+    .map img { display: block; width: 100%; aspect-ratio: 4 }
+    .cells { position: absolute; inset: 26px 0; display: grid; grid-template: repeat(2, 1fr) / repeat(16, 1fr) }
+    .cells button { position: relative; padding: 0; border: 0; background: transparent; color: var(--muted) }
+    .cells span {
+      position: absolute; inset: auto 0 100%; font: 13px/24px "Segoe UI", sans-serif;
+      color: inherit; border-radius: 5px 5px 0 0;
+    }
+    .cells button:nth-child(n+17) span { inset: 100% 0 auto; border-radius: 0 0 5px 5px }
+    .cells .affected span { background: var(--quiet); color: var(--teal); font-weight: 700 }
+    .cells button:hover, .cells [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--teal) }
+    .cells [aria-pressed=true] span { background: var(--teal); color: white; font-weight: 700 }
+    aside { position: sticky; top: 16px }
+    #tooth { width: auto; min-width: 90px; font-weight: 700 }
+    label[for=tooth] { display: inline; color: inherit; font: inherit }
+    .crops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block: 18px }
+    .crops figure:only-child { grid-column: 2 }
+    .crops figcaption { text-align: center; font-weight: 600; font-size: 14px; margin-bottom: 7px }
+    .crop { position: relative; direction: ltr; overflow: hidden; aspect-ratio: 1/2; outline: 1px solid var(--line); border-radius: 6px }
+    .crop img { position: absolute; width: 1600%; height: 200%; max-width: none }
+    .numbers { display: flex; background: #f4f7f9; padding: 12px; border-radius: 10px; margin-bottom: 12px }
+    .numbers div { flex: 1; text-align: center }
+    .numbers div + div { border-inline-start: 1px solid var(--line) }
+    .numbers strong { display: block; font-size: 22px }
+    details { margin-top: 10px; font-size: 14px; color: var(--muted) }
+    summary { cursor: pointer; font-weight: 600; color: var(--teal) }
+    [hidden] { display: none !important }
+    @media (max-width: 920px) {
+      main { max-width: 760px; padding: 18px 12px 32px }
+      .layout { grid-template-columns: 1fr }
+      .panel { padding: 15px }
+      aside { position: static }
+      .crops { max-width: 412px; margin-inline: auto }
+    }
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: 1fr; gap: 8px }
+      .coverage { gap: 14px }
+      .coverage div + div { padding-inline-start: 14px }
+      .coverage strong { font-size: 21px }
+      .legend { margin-inline-start: 0 }
+      .cells span, .crops figcaption { font-size: 12px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <div class="brand" dir="ltr">Treatly &nbsp; / &nbsp; BrightPlans</div>
+        <h1>مقارنة رسومات الأسنان</h1>
+      </div>
+      <div class="coverage" aria-label="توفّر الصور المرجعية">
+        <div><strong id="total"></strong>مجموع الخطوات</div>
+        <div><strong id="available"></strong>لها مرجع</div>
+        <div><strong id="missing"></strong>تحتاج إلى مرجع</div>
+      </div>
+    </header>
+    <section class="panel" aria-label="اختيار الحالة والخطوة">
+      <div class="controls">
+        <label>عرض الخطوات
+          <select id="filter">
+            <option value="all">كل الخطوات</option>
+            <option value="with">مع صورة مرجعية</option>
+            <option value="without">بدون صورة مرجعية</option>
+          </select>
+        </label>
+        <label>الحالة<select id="scene"></select></label>
+        <label>الخطوة<select id="step"></select></label>
+      </div>
+      <div class="timeline">
+        تسلسل الحالة
+        <div id="steps" role="group" aria-label="الانتقال بين خطوات الحالة"></div>
+        <span class="legend"><span class="dot"></span>تتوفر صورة للمقارنة</span>
+      </div>
+    </section>
+    <div class="layout">
+      <section class="panel">
+        <div class="line" aria-live="polite">
+          <h2 id="action"></h2>
+          <div><code id="frameId" dir="ltr"></code><span class="tag" id="mode"></span></div>
+        </div>
+        <p class="note">الأرقام المظلّلة تخصّ هذه الخطوة. اختر أي سنّ لتكبيره.</p>
+        <div id="jaws"></div>
+        <p class="blank" id="noReference" hidden>تحتاج هذه الخطوة إلى صورة من BrightPlans للمقارنة. يظهر رسم Treatly وحده حاليًا.</p>
+      </section>
+      <aside class="panel">
+        <div class="line">
+          <h2><label for="tooth">تكبير السنّ <bdi>FDI</bdi></label></h2>
+          <select id="tooth" dir="ltr"></select>
+        </div>
+        <div class="crops" id="crops"></div>
+        <div id="metrics" hidden>
+          <div class="numbers" aria-live="polite">
+            <div><small>بكسلات مختلفة</small><strong id="changed" dir="ltr"></strong></div>
+            <div><small>متوسط الخطأ المطلق</small><strong id="error" dir="ltr"></strong></div>
+          </div>
+          <details>
+            <summary>كيف تُقرأ الأرقام؟</summary>
+            <p>مساحة السنّ <bdi>42 × 84</bdi> بكسل. يُحسب البكسل مختلفًا إذا تجاوز الفرق 35 في أيّ قناة من قنوات اللون الأحمر أو الأخضر أو الأزرق. يتراوح متوسط الخطأ المطلق بين 0 و255.</p>
+          </details>
+        </div>
+        <p class="note">توفّر المرجع يعني إمكان المقارنة فقط. قد تتأثر الفروق بالألوان والمحاذاة وحواف الرسم، ولا تثبت وحدها تطابق الشكل.</p>
+      </aside>
+    </div>
+  </main>
+  <script>
+    const frames = /*CHART_DATA*/;
+    const upper = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
+    const lower = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+    const positions = [...upper, ...lower];
+    const views = [["actual", "Treatly"], ["reference", "BrightPlans"], ["diff", "الفروق"]];
+    const byId = id => document.getElementById(id);
+    const filter = byId("filter"), scene = byId("scene"), step = byId("step"), tooth = byId("tooth");
+    const sceneId = frame => frame.id.replace(/-\d+$/, "");
+    const hasReference = frame => Boolean(frame.reference);
+    const count = frames.filter(hasReference).length;
+    byId("total").textContent = frames.length;
+    byId("available").textContent = count;
+    byId("missing").textContent = frames.length - count;
+    filter.options[1].disabled = !count;
+    filter.options[2].disabled = count === frames.length;
+
+    function node(tag, text, className) {
+      const el = document.createElement(tag);
+      if (text) el.textContent = text;
+      if (className) el.className = className;
+      return el;
+    }
+    for (const [name, row] of [["الفك العلوي", upper], ["الفك السفلي", lower]]) {
+      const group = node("optgroup");
+      group.label = name;
+      for (const n of row) group.append(new Option(n, n));
+      tooth.append(group);
+    }
+
+    function visible(frame) {
+      return filter.value === "all" || hasReference(frame) === (filter.value === "with");
+    }
+
+    // Keep original step numbers, even when only some steps have a reference.
+    function updateChoices() {
+      const previousScene = scene.value, previousStep = step.value;
+      const scenes = new Map(frames.filter(visible).map(f => [sceneId(f), f.title]));
+      scene.replaceChildren(...Array.from(scenes, ([id, title]) => new Option(title, id)));
+      if (scenes.has(previousScene)) scene.value = previousScene;
+      const sequence = frames.filter(f => sceneId(f) === scene.value);
+      step.replaceChildren();
+      byId("steps").replaceChildren();
+      sequence.forEach((f, i) => {
+        const label = (i + 1) + " · " + f.label;
+        if (visible(f)) step.add(new Option(label, f.id));
+        const button = node("button", i + 1, f.reference ? "available" : "");
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.disabled = !visible(f);
+        button.dataset.id = f.id;
+        button.onclick = () => { step.value = f.id; render(); };
+        byId("steps").append(button);
+      });
+      if (sequence.some(f => f.id === previousStep && visible(f))) step.value = previousStep;
+      render(!current || sceneId(current) !== scene.value);
+    }
+
+    let current;
+    function render(resetTooth = false) {
+      current = frames.find(f => f.id === step.value);
+      if (resetTooth) {
+        const largest = current.measurements?.reduce((a, b) => !a || b.changed > a.changed ? b : a, null);
+        tooth.value = largest?.tooth ?? current.teeth[0] ?? 16;
+      }
+      for (const button of byId("steps").children) {
+        button.setAttribute("aria-current", button.dataset.id === current.id ? "step" : "false");
+      }
+      byId("action").textContent = current.label;
+      byId("frameId").textContent = current.id;
+      byId("mode").textContent = current.mode === "diagnosis" ? "التشخيص" : "العلاج المقترح";
+      byId("noReference").hidden = !!current.reference;
+      byId("jaws").replaceChildren();
+      for (const [key, title] of views) {
+        if (!current[key]) continue;
+        const figure = node("figure", "", "jaw");
+        const map = node("div", "", "map");
+        const img = new Image();
+        img.alt = title + " · " + current.label;
+        img.src = current[key];
+        const cells = node("div", "", "cells");
+        for (const n of positions) {
+          const button = node("button", "", current.teeth.includes(n) ? "affected" : "");
+          button.append(node("span", n));
+          button.dataset.tooth = n;
+          button.setAttribute("aria-label", "تكبير السنّ " + n + " · " + title);
+          button.onclick = () => { tooth.value = n; zoom(); };
+          cells.append(button);
+        }
+        map.append(img, cells);
+        figure.append(node("figcaption", title), map);
+        byId("jaws").append(figure);
+      }
+      zoom();
+    }
+
+    function zoom() {
+      const n = Number(tooth.value);
+      const index = positions.indexOf(n);
+      document.querySelectorAll("[data-tooth]").forEach(button => {
+        button.setAttribute("aria-pressed", Number(button.dataset.tooth) === n);
+      });
+      byId("crops").replaceChildren();
+      for (const [key, title] of views) {
+        if (!current[key]) continue;
+        const figure = node("figure");
+        const crop = node("div", "", "crop");
+        const img = new Image();
+        img.src = current[key];
+        img.alt = title + " · السنّ " + n;
+        img.style.left = -(index % 16) * 100 + "%";
+        img.style.top = -Math.floor(index / 16) * 100 + "%";
+        crop.append(img);
+        figure.append(node("figcaption", title), crop);
+        byId("crops").append(figure);
+      }
+      const measurement = current.measurements?.find(m => m.tooth === n);
+      byId("metrics").hidden = !measurement;
+      if (measurement) {
+        byId("changed").textContent = measurement.changed;
+        byId("error").textContent = measurement.error;
+      }
+    }
+    filter.onchange = scene.onchange = updateChoices;
+    step.onchange = () => render();
+    tooth.onchange = zoom;
+    updateChoices();
+  </script>
+</body>
+</html>

@@ -8,6 +8,10 @@ export const VIEW_W = 40;
 export const VIEW_H = 80;
 
 interface ToothSpec {
+  /** Small mesial shift in the illustrated arch, mirrored with the tooth. */
+  offset?: number;
+  /** Curvature of the neck on an incisor. */
+  cervicalRise?: number;
   /** Widest point of the crown. */
   crownW: number;
   /** Crown width where it meets the root. */
@@ -21,47 +25,47 @@ interface ToothSpec {
 // Root spans are fractions of the neck width (0 = distal edge, 1 = mesial edge).
 const UPPER: Record<number, ToothSpec> = {
   1: {
-    crownW: 26,
+    crownW: 24.5,
     neckW: 19,
     crownH: 30,
     cusps: 0,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.5, length: 43 }],
+    roots: [{ from: 0, to: 0.97, apexX: 0.47, length: 42 }],
   },
   2: {
-    crownW: 22,
-    neckW: 16,
+    crownW: 21,
+    neckW: 15,
     crownH: 27,
     cusps: 0,
-    roots: [{ from: 0.1, to: 0.9, apexX: 0.45, length: 36 }],
+    roots: [{ from: 0, to: 1, apexX: 0.31, length: 34 }],
   },
   3: {
-    crownW: 28,
-    neckW: 20,
-    crownH: 34,
+    crownW: 25,
+    neckW: 18,
+    crownH: 29,
     cusps: 1,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.45, length: 40 }],
+    roots: [{ from: 0, to: 0.93, apexX: 0.13, length: 46 }],
   },
   4: {
-    crownW: 30,
-    neckW: 22,
-    crownH: 30,
+    crownW: 24,
+    neckW: 18,
+    crownH: 25.5,
     cusps: 2,
     roots: [
-      { from: 0.05, to: 0.47, apexX: 0.18, length: 33 },
-      { from: 0.53, to: 0.95, apexX: 0.8, length: 31 },
+      { from: 0, to: 0.57, apexX: 0.25, length: 41 },
+      { from: 0.46, to: 0.97, apexX: 0.65, length: 39 },
     ],
   },
   5: {
-    crownW: 29,
-    neckW: 21,
-    crownH: 29,
+    crownW: 22.5,
+    neckW: 17,
+    crownH: 24.5,
     cusps: 2,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.5, length: 33 }],
+    roots: [{ from: 0.12, to: 1, apexX: 0.45, length: 41 }],
   },
   6: {
-    crownW: 38,
-    neckW: 31,
-    crownH: 28,
+    crownW: 31.5,
+    neckW: 25,
+    crownH: 23.5,
     cusps: 3,
     roots: [
       { from: 0.0, to: 0.36, apexX: -0.08, length: 30 },
@@ -70,9 +74,9 @@ const UPPER: Record<number, ToothSpec> = {
     ],
   },
   7: {
-    crownW: 36,
-    neckW: 29,
-    crownH: 27,
+    crownW: 30.5,
+    neckW: 23,
+    crownH: 24,
     cusps: 3,
     roots: [
       { from: 0.0, to: 0.37, apexX: 0.0, length: 28 },
@@ -95,58 +99,60 @@ const UPPER: Record<number, ToothSpec> = {
 
 const LOWER: Record<number, ToothSpec> = {
   1: {
-    crownW: 22,
-    neckW: 16,
-    crownH: 31,
+    crownW: 18.5,
+    neckW: 14.5,
+    crownH: 23,
     cusps: 0,
-    roots: [{ from: 0.1, to: 0.9, apexX: 0.5, length: 34 }],
+    roots: [{ from: 0, to: 0.95, apexX: 0.39, length: 35 }],
   },
   2: {
-    crownW: 23,
-    neckW: 17,
-    crownH: 31,
+    offset: 1.5,
+    cervicalRise: 8,
+    crownW: 19.5,
+    neckW: 15,
+    crownH: 26,
     cusps: 0,
-    roots: [{ from: 0.1, to: 0.9, apexX: 0.48, length: 35 }],
+    roots: [{ from: 0, to: 1, apexX: 0.25, length: 40 }],
   },
   3: {
-    crownW: 27,
-    neckW: 20,
-    crownH: 33,
+    crownW: 23,
+    neckW: 17,
+    crownH: 27,
     cusps: 1,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.46, length: 40 }],
+    roots: [{ from: 0, to: 1, apexX: 0.67, length: 45 }],
   },
   4: {
-    crownW: 28,
-    neckW: 21,
-    crownH: 29,
+    crownW: 23,
+    neckW: 17,
+    crownH: 22,
     cusps: 2,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.48, length: 36 }],
+    roots: [{ from: 0, to: 1, apexX: 0.46, length: 39 }],
   },
   5: {
-    crownW: 29,
-    neckW: 21,
-    crownH: 29,
+    crownW: 24,
+    neckW: 18,
+    crownH: 23,
     cusps: 2,
-    roots: [{ from: 0.08, to: 0.92, apexX: 0.48, length: 36 }],
+    roots: [{ from: 0.04, to: 1, apexX: 0.52, length: 37 }],
   },
   6: {
-    crownW: 38,
-    neckW: 31,
-    crownH: 27,
+    crownW: 35,
+    neckW: 29.5,
+    crownH: 20.5,
     cusps: 3,
     roots: [
-      { from: 0.0, to: 0.44, apexX: 0.22, length: 29 },
-      { from: 0.56, to: 1.0, apexX: 0.78, length: 29 },
+      { from: 0.0, to: 0.44, apexX: 0.13, length: 33 },
+      { from: 0.56, to: 1.0, apexX: 0.65, length: 38 },
     ],
   },
   7: {
-    crownW: 36,
-    neckW: 29,
-    crownH: 26,
+    crownW: 30,
+    neckW: 25,
+    crownH: 20.5,
     cusps: 3,
     roots: [
-      { from: 0.0, to: 0.45, apexX: 0.22, length: 27 },
-      { from: 0.55, to: 1.0, apexX: 0.78, length: 27 },
+      { from: 0.0, to: 0.45, apexX: 0.26, length: 31 },
+      { from: 0.55, to: 1.0, apexX: 0.65, length: 36 },
     ],
   },
   8: {
@@ -212,9 +218,21 @@ function crownPath(cx: number, neckY: number, spec: ToothSpec) {
   const neck = neckW / 2;
   const left = cx - half;
   const right = cx + half;
-  const bulge = cusps === 0 ? 0.68 : cusps === 1 ? 0.52 : 0.48;
+  const bulge = cusps === 0 ? 0.78 : cusps === 1 ? 0.62 : 0.48;
   const bulgeY = neckY + crownH * bulge;
   const corner = cusps === 0 ? 3.6 : 3;
+  if (cusps === 1 || cusps === 2) {
+    // The occlusal outline of a premolar tapers towards the cusp. Canines
+    // have a longer shoulder and an off-centre tip. Mirror with the root.
+    const tip = cx + (cusps === 1 ? 2 : 0.7);
+    const shoulder = edge - (cusps === 1 ? 6 : 8);
+    return `M${cx - neck} ${neckY}
+      Q${cx} ${neckY - 6} ${cx + neck} ${neckY}
+      C${right - 1} ${neckY + 3} ${right + 0.5} ${bulgeY} ${right - 0.5} ${shoulder}
+      C${right - 0.8} ${edge - 3.5} ${tip + 3} ${edge + 2} ${tip} ${edge + 2}
+      C${tip - 3.5} ${edge + 2} ${left + 1} ${edge - 3.5} ${left + 0.5} ${shoulder}
+      Q${left - 0.5} ${bulgeY - 6} ${cx - neck} ${neckY} Z`;
+  }
   let path = `M${r(cx - neck)} ${r(neckY)}`;
   path += ` C${r(cx - neck - 0.8)} ${r(neckY + crownH * bulge * 0.4)} ${r(left)} ${r(neckY + crownH * bulge * 0.55)} ${r(left)} ${r(bulgeY)}`;
   path += ` C${r(left)} ${r(edge - crownH * 0.12)} ${r(left + corner * 0.3)} ${r(edge)} ${r(left + crownW * 0.12 + corner)} ${r(edge)}`;
@@ -222,18 +240,18 @@ function crownPath(cx: number, neckY: number, spec: ToothSpec) {
   const end = right - crownW * 0.12 - corner;
   if (cusps === 0) {
     path += ` C${r(cx - crownW * 0.15)} ${r(edge + 1.8)} ${r(cx + crownW * 0.2)} ${r(edge - 1.6)} ${r(end)} ${r(edge - 0.6)}`;
-  } else if (cusps === 1) {
-    path += ` Q${r((start + cx) / 2)} ${r(edge + 1.4)} ${r(cx + 1.2)} ${r(edge + 3.2)} Q${r((cx + end) / 2)} ${r(edge + 1.4)} ${r(end)} ${r(edge - 1)}`;
-  } else if (cusps === 2) {
-    // Premolars have an oblique pair of rounded cusps, not a flat rectangular cap.
-    path += ` C${r(start + 1)} ${r(edge + 3)} ${r(cx - 3)} ${r(edge + 2.8)} ${r(cx)} ${r(edge + 1)} C${r(cx + 3)} ${r(edge - 0.5)} ${r(end - 2)} ${r(edge + 0.8)} ${r(end)} ${r(edge - 2)}`;
   } else {
     path += ` C${r(start + 1)} ${r(edge + 3.5)} ${r(cx - 5)} ${r(edge + 3)} ${r(cx - 2)} ${r(edge + 0.5)} Q${r(cx)} ${r(edge - 0.8)} ${r(cx + 2)} ${r(edge + 0.5)} C${r(cx + 5)} ${r(edge + 2.5)} ${r(end - 1)} ${r(edge + 3)} ${r(end)} ${r(edge - 0.5)}`;
   }
   path += ` C${r(right - corner * 0.3)} ${r(edge)} ${r(right)} ${r(edge - crownH * 0.12)} ${r(right)} ${r(bulgeY)}`;
   path += ` C${r(right)} ${r(neckY + crownH * bulge * 0.55)} ${r(cx + neck + 0.8)} ${r(neckY + crownH * bulge * 0.4)} ${r(cx + neck)} ${r(neckY)}`;
-  // The enamel border curves up towards the root between the two sides.
-  path += ` C${r(cx + neck * 0.5)} ${r(neckY - 2.8)} ${r(cx + 3)} ${r(neckY + 1.2)} ${r(cx)} ${r(neckY + 0.2)} C${r(cx - 3)} ${r(neckY - 1.8)} ${r(cx - neck * 0.65)} ${r(neckY - 2.6)} ${r(cx - neck)} ${r(neckY)} Z`;
+  // The broad molar margin has two lobes, unlike the rounded incisor.
+  if (cusps === 0) {
+    const rise = spec.cervicalRise ?? 4.5;
+    path += ` Q${cx} ${r(neckY - rise)} ${r(cx - neck)} ${r(neckY)} Z`;
+  } else {
+    path += ` C${r(cx + neck * 0.5)} ${r(neckY - 2.8)} ${r(cx + 3)} ${r(neckY + 1.2)} ${r(cx)} ${r(neckY + 0.2)} C${r(cx - 3)} ${r(neckY - 1.8)} ${r(cx - neck * 0.65)} ${r(neckY - 2.6)} ${r(cx - neck)} ${r(neckY)} Z`;
+  }
   return path;
 }
 
@@ -242,14 +260,18 @@ function crownPath(cx: number, neckY: number, spec: ToothSpec) {
 function molarRoots(cx: number, neckY: number, spec: ToothSpec) {
   const left = cx - spec.neckW / 2;
   const right = cx + spec.neckW / 2;
-  const tip = neckY - Math.max(...spec.roots.map((root) => root.length));
+  const [distal, mesial] = spec.roots;
+  const dx = r(left + spec.neckW * distal.apexX);
+  const mx = r(left + spec.neckW * mesial.apexX);
+  const dy = neckY - distal.length;
+  const my = neckY - mesial.length;
   return `M${left} ${neckY + 1}
-    C${left - 1} ${neckY - 9} ${left + 1} ${tip + 7} ${left + 4} ${tip + 2}
-    Q${left + 7} ${tip - 1} ${left + 8} ${tip + 4}
-    C${left + 9} ${tip + 10} ${cx - 6} ${neckY - 12} ${cx} ${neckY - 12}
-    C${cx + 6} ${neckY - 12} ${right - 9} ${tip + 10} ${right - 8} ${tip + 4}
-    Q${right - 7} ${tip - 1} ${right - 4} ${tip + 2}
-    C${right - 1} ${tip + 7} ${right + 1} ${neckY - 9} ${right} ${neckY + 1} Z`;
+    C${left - 1} ${neckY - 8} ${left - 2} ${dy + 7} ${dx - 2} ${dy + 2}
+    Q${dx} ${dy - 2} ${dx + 2} ${dy + 2}
+    C${dx + 3} ${dy + 7} ${cx - 10} ${neckY - 11} ${cx - 1} ${neckY - 11}
+    C${cx + 7} ${neckY - 11} ${mx - 1} ${my + 10} ${mx - 2} ${my + 4}
+    Q${mx - 3} ${my - 2} ${mx + 2} ${my + 1}
+    C${right} ${my + 6} ${right} ${neckY - 8} ${right} ${neckY + 1} Z`;
 }
 
 // A root tapers from its span at the neck to a narrow rounded apex. Its two
@@ -261,7 +283,7 @@ function rootPath(cx: number, neckY: number, spec: ToothSpec, root: ToothSpec["r
   const span = x1 - x0;
   const ax = neckLeft + spec.neckW * root.apexX;
   const top = neckY - root.length;
-  const tip = Math.max(0.7, span * 0.08);
+  const tip = Math.max(1.5, span * 0.13);
   const L = root.length;
   return (
     `M${r(x0)} ${r(neckY + 0.5)}` +
@@ -306,8 +328,8 @@ export function toothGeometry(toothId: number): ToothGeometry {
   const position = toothId % 10;
   const upper = quadrant === 1 || quadrant === 2;
   const spec = (upper ? UPPER : LOWER)[position] ?? UPPER[1];
-  const cx = VIEW_W / 2;
-  const neckY = VIEW_H - 3 - spec.crownH;
+  const cx = VIEW_W / 2 + (spec.offset ?? 0);
+  const neckY = VIEW_H - (spec.cusps === 0 ? 1 : 3) - spec.crownH;
   const edgeY = neckY + spec.crownH;
   const half = spec.crownW / 2;
   const crownHalfH = spec.crownH;
@@ -333,9 +355,10 @@ export function toothGeometry(toothId: number): ToothGeometry {
     edgeY,
     crownW: spec.crownW,
     crown: crownPath(cx, neckY, spec),
-    roots: !upper && position >= 6
-      ? [molarRoots(cx, neckY, spec)]
-      : spec.roots.map((root) => rootPath(cx, neckY, spec, root)),
+    roots:
+      !upper && position >= 6
+        ? [molarRoots(cx, neckY, spec)]
+        : spec.roots.map((root) => rootPath(cx, neckY, spec, root)),
     canals: spec.roots.map((root) => canalPath(cx, neckY, spec, root)),
     canalLines: spec.roots.map((root) => canalLine(cx, neckY, spec, root)),
     worn: `${crownPath(cx, neckY, { ...spec, crownH: wornY - neckY, cusps: 0 })}`,

@@ -144,34 +144,28 @@ function removeState(entries: StatusEntry[], toothId: number, stateId: number) {
   return entries.filter((entry) => !(entry.toothId === toothId && entry.stateId === stateId));
 }
 
-// A crown or bridge sits on a filed tooth: anything that is not a root finding or
-// an existing prosthesis is replaced by the filing. A healing screw under the new
-// crown becomes an abutment.
+// Check the whole tooth before adding a filing. A finding such as bone loss
+// can occur on either side of an implant or a missing bridge unit in saved data.
 function addFiled(entries: StatusEntry[], toothId: number, bridge: boolean) {
-  const keepAsBase = bridge ? [2, 300, ...PROSTHETIC_BASE] : PROSTHETIC_BASE;
-  let next = [...entries];
-  let covered = false;
-  let implant = false;
-  let abutment = false;
-  for (let index = next.length - 1; index >= 0; index--) {
-    const entry = next[index];
-    if (entry.toothId !== toothId) continue;
-    if (!keepAsBase.includes(entry.stateId)) {
-      if (!ROOT_AND_GENERAL.includes(entry.stateId)) next.splice(index, 1);
-      if (!covered) next.push({ toothId, stateId: STATE.filed, auto: true });
-      covered = true;
-    } else {
-      if (entry.stateId === STATE.implant) implant = true;
-      if (entry.stateId === STATE.abutment) abutment = true;
-      covered = true;
-    }
-  }
-  if (implant && !abutment) {
-    covered = true;
+  const base = entries
+    .filter(
+      (entry) =>
+        entry.toothId === toothId &&
+        (PROSTHETIC_BASE.includes(entry.stateId) || (bridge && entry.stateId === STATE.missing)),
+    )
+    .map((entry) => entry.stateId);
+  let next = entries.filter(
+    (entry) =>
+      entry.toothId !== toothId ||
+      base.includes(entry.stateId) ||
+      ROOT_AND_GENERAL.includes(entry.stateId),
+  );
+  if (!base.length) {
+    next.push({ toothId, stateId: STATE.filed, auto: true });
+  } else if (base.includes(STATE.implant) && !base.includes(STATE.abutment)) {
     next = removeState(next, toothId, STATE.healingScrew);
     next.push({ toothId, stateId: STATE.abutment, auto: true });
   }
-  if (!covered) next.push({ toothId, stateId: STATE.filed, auto: true });
   return next;
 }
 

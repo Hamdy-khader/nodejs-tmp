@@ -4,9 +4,9 @@ import { VIEW_H, VIEW_W, toothGeometry, type Point } from "./tooth-geometry";
 export const ODONTOGRAM_COLORS = {
   outline: "#595A5C",
   root: "#E1F4FD",
-  canal: "#B9E5FB",
+  canal: "#D4EFFC",
   enamel: "#FFFFFF",
-  prosthesis: "#D4D4D4",
+  prosthesis: "#DDDDDD",
   metal: "#5C5C5C",
   metalLine: "#3E3E3E",
   caries: "#EF5B5B",
@@ -14,8 +14,8 @@ export const ODONTOGRAM_COLORS = {
   cariesBack: "#F6A9A9",
   composite: "#DCDCDC",
   compositeLine: "#9E9E9E",
-  planned: "#86CF7E",
-  plannedLine: "#3C9B3C",
+  planned: "#88DD88",
+  plannedLine: "#426B4A",
   plannedDark: "#2F8A2F",
   discolored: "#F9D6A3",
   temporary: "#F6D7AE",
@@ -139,35 +139,37 @@ function Implant({
   detailed: boolean;
   layer: "fixture" | "restoration";
 }) {
-  const fill = planned ? C.planned : detailed ? C.caries : "#C9C9C9";
+  const fill = planned ? C.planned : detailed ? C.caries : C.prosthesis;
   const line = planned ? C.plannedLine : detailed ? C.cariesLine : C.outline;
   const top = g.neckY - 1;
-  const bottom = g.neckY - 36;
-  const half = 5.8;
-  const threads = Array.from({ length: 7 }, (_, index) => top - 4 - index * 4.4);
+  const bottom = top - 41;
+  const half = 6.2;
+  const threads = Array.from({ length: 7 }, (_, index) => top - 4 - index * 5.2);
   return (
     <g data-implant={layer === "fixture" ? "true" : undefined} data-implant-layer={layer}>
-      {layer === "fixture" && <>
-      <path
-        d={`M${g.cx - half} ${top} L${g.cx - half + 1.6} ${bottom + 2} Q${g.cx} ${bottom - 1} ${g.cx + half - 1.6} ${bottom + 2} L${g.cx + half} ${top} Z`}
-        fill={fill}
-        stroke={line}
-        strokeWidth={0.8}
-      />
-      {threads.map((y) => (
-        <path
-          key={y}
-          d={`M${g.cx - half + 0.6} ${y + 1.4} L${g.cx + half - 0.6} ${y - 1.4}`}
-          stroke={line}
-          strokeWidth={0.7}
-        />
-      ))}
-      </>}
+      {layer === "fixture" && (
+        <>
+          <path
+            d={`M${g.cx - half} ${top} L${g.cx - 3.7} ${bottom + 1} Q${g.cx} ${bottom} ${g.cx + 3.7} ${bottom + 1} L${g.cx + half} ${top} Z`}
+            fill={fill}
+            stroke={line}
+            strokeWidth={0.8}
+          />
+          {threads.map((y, i) => (
+            <path
+              key={y}
+              d={`M${g.cx - half + 0.4 + i * 0.32} ${y + 1.4} L${g.cx + half - 0.6 - i * 0.32} ${y - 1.4}`}
+              stroke={line}
+              strokeWidth={0.7}
+            />
+          ))}
+        </>
+      )}
       {layer === "restoration" && (abutment || onePhase) && (
         <path
           data-abutment="true"
           d={`M${g.cx - 4} ${top} L${g.cx - 4} ${top + 4} L${g.cx - 6} ${top + 4} L${g.cx - 6} ${top + 7} L${g.cx - 3.4} ${top + 7} L${g.cx - 2.5} ${top + 14} Q${g.cx} ${top + 15} ${g.cx + 2.5} ${top + 14} L${g.cx + 3.4} ${top + 7} L${g.cx + 6} ${top + 7} L${g.cx + 6} ${top + 4} L${g.cx + 4} ${top + 4} L${g.cx + 4} ${top} Z`}
-          fill={(onePhase ? planned : abutmentPlanned) ? C.planned : "#C9C9C9"}
+          fill={(onePhase ? planned : abutmentPlanned) ? C.planned : C.prosthesis}
           stroke={(onePhase ? planned : abutmentPlanned) ? C.plannedLine : C.outline}
           strokeWidth={0.8}
         />
@@ -253,7 +255,9 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
               />
             </g>
           ))}
-        {visual.present && visual.naturalRoot && !visual.rootCanal &&
+        {visual.present &&
+          visual.naturalRoot &&
+          !visual.rootCanal &&
           g.canals.map((canal, index) => <path key={index} d={canal} fill={C.canal} />)}
         {visual.present && visual.naturalRoot && crown.shape === "none" && (
           <path d={g.radixCap} fill="none" stroke={C.outline} strokeWidth={0.9} />
@@ -327,7 +331,7 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
               );
             })}
             {visual.pins &&
-              (g.back && g.crownW > 30 ? [-4.5, 4.5] : [0]).map((dx) => (
+              (visual.toothId % 10 >= 6 ? [-4.5, 4.5] : [0]).map((dx) => (
                 <path
                   key={dx}
                   d={`M${g.cx + dx} ${g.neckY - 3} L${g.cx + dx} ${g.neckY + 10}`}

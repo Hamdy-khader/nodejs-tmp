@@ -8,6 +8,7 @@ import {
   setExtraDiagnosis,
   type StatusEntry,
 } from "@/lib/dental/diagnosis-engine";
+import { GENERAL_STATE_IDS } from "@/lib/dental/states";
 
 // Expected results below were recorded from the reference implementation by
 // applying every diagnosis button to tooth 16 in a known starting state.
@@ -141,6 +142,26 @@ describe("bridges", () => {
     expect(ids(result.entries, 16)).toBe("11.13.15");
   });
 
+  it("files only the natural pillar when all three teeth have a bone loss finding", () => {
+    const span = [14, 15, 16];
+    let entries = span.flatMap((id) => tooth(id, 1));
+    entries = apply(entries, [15], [2]).entries;
+    entries = apply(entries, [16], [11, 12]).entries;
+    entries = apply(entries, span, [413]).entries;
+    entries = apply(entries, span, [15]).entries;
+    expect(span.map((id) => ids(entries, id))).toEqual(["19.15.413", "2.15.413", "11.13.15.413"]);
+    expect(entries.find((entry) => entry.stateId === 13)).toMatchObject({
+      toothId: 16,
+      auto: true,
+    });
+
+    const reapplied = apply(entries, span, [15]).entries;
+    expect(reapplied).toEqual(entries);
+    const pillar = reapplied.find((entry) => entry.toothId === 14 && entry.stateId === 15)!;
+    const removed = removeDiagnosis(reapplied, pillar);
+    expect(span.map((id) => ids(removed, id))).toEqual(["413", "2.15.413", "11.13.15.413"]);
+  });
+
   it("replaces a crown, a radix and dentures", () => {
     const start = [...tooth(14, 2, 300), ...tooth(15, 29), ...tooth(16, 19, 9)];
     const result = apply(start, [14, 15, 16], [15]);
@@ -152,6 +173,52 @@ describe("bridges", () => {
     const result = apply(start, [14, 15, 16], [15]);
     expect(result.applied).toBe(true);
     expect(result.message).toBe(BRIDGE_PILLAR_MESSAGE);
+  });
+});
+
+describe("automatic filing with stacked findings", () => {
+  it("preserves an existing abutment and custom finding when crowning an implant", () => {
+    const start = [...tooth(16, 11), { toothId: 16, stateId: 13, title: "Abutment" }];
+    const withNote = apply(start, [16], [208], "Review").entries;
+    const { entries } = apply(withNote, [16], [9]);
+    expect(ids(entries, 16)).toBe("11.13.9.208");
+    expect(entries).toContainEqual(start[1]);
+    expect(entries).toContainEqual(withNote[2]);
+  });
+
+  // Exercise saved stacks in either order, including those loaded from reports.
+  const cases: [string, number[], string][] = [
+    ["natural root", [201, 3], "201.19"],
+    ["post", [201, 7], "201.7"],
+    ["implant with healing screw", [11, 12], "11.13"],
+    ["implant with abutment", [11, 13], "11.13"],
+    ["one-phase implant", [10], "10"],
+    ["mini implant", [318], "318"],
+    ["alternate implant", [322], "322"],
+    ["missing tooth", [2], "2"],
+  ];
+  it.each(cases)("checks every tooth and general finding with %s", (_, base, expected) => {
+    for (const quadrant of [1, 2, 3, 4]) {
+      const teeth = Array.from({ length: 8 }, (_, i) => quadrant * 10 + i + 1);
+      for (const [index, id] of teeth.entries()) {
+        const first = Math.max(0, Math.min(index - 1, 5));
+        const span = teeth.slice(first, first + 3);
+        const neighbours = span.filter((t) => t !== id).flatMap((t) => tooth(t, 1));
+        for (const finding of GENERAL_STATE_IDS) {
+          const stackInOrder = [...base, finding];
+          for (const stack of [stackInOrder, [...stackInOrder].reverse()]) {
+            const start = [...neighbours, ...tooth(id, ...stack)];
+            const context = `tooth ${id}, stack ${stack}`;
+            const bridge = apply(start, span, [15]);
+            expect(ids(bridge.entries, id), context).toBe(`${expected}.15.${finding}`);
+            const crown = apply(start, [id], [9]);
+            // Only a bridge retains a missing tooth as a pontic.
+            const crownBase = expected === "2" ? "19" : expected;
+            expect(ids(crown.entries, id), context).toBe(`${crownBase}.9.${finding}`);
+          }
+        }
+      }
+    }
   });
 });
 

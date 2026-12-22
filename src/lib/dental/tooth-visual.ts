@@ -91,6 +91,7 @@ function natural(toothId: number): ToothVisual {
 // denture tooth) is added by the following states.
 function clearSocket(visual: ToothVisual) {
   visual.present = false;
+  visual.extraction = false;
   visual.naturalRoot = false;
   visual.implant = undefined;
   visual.abutment = undefined;
@@ -99,13 +100,18 @@ function clearSocket(visual: ToothVisual) {
   visual.post = undefined;
   visual.pins = undefined;
   visual.crown = { shape: "none", fill: "white" };
-  visual.veneer = undefined;
-  visual.veneerPreparation = false;
   visual.impacted = false;
-  visual.spots = [];
+  visual.bar = undefined;
+  visual.drift = undefined;
+  clearCrownWork(visual);
 }
 
+// A connector or gum segment belongs to the old restoration, not its support.
+// Keep the underlying implant, abutment or post when only the crown changes.
 function clearCrownWork(visual: ToothVisual) {
+  visual.bridge = undefined;
+  visual.dentures = undefined;
+  visual.attachment = undefined;
   visual.spots = [];
   visual.veneer = undefined;
   visual.veneerPreparation = false;
@@ -175,6 +181,8 @@ function applyState(
       return;
     case STATE.post:
     case STATE.postWhite:
+      // Never leave a floating post on an empty socket or over a fixture.
+      if (!visual.naturalRoot) return;
       // The post replaces the natural crown with a build-up core; a crown
       // applied afterwards covers it again.
       visual.post = { planned };
@@ -194,19 +202,31 @@ function applyState(
       return;
     case STATE.filed:
     case STATE.prosthesisRemoval:
-      visual.bridge = undefined;
+      if (!visual.naturalRoot && (visual.implant || visual.bridge || visual.dentures)) {
+        // Removing a pontic leaves an empty space. An implant remains visible.
+        visual.present = Boolean(visual.implant);
+        visual.crown = { shape: "none", fill: "white" };
+        clearCrownWork(visual);
+        return;
+      }
       visual.crown = { shape: "filed", fill: planned ? "planned" : "white" };
       clearCrownWork(visual);
       return;
     case STATE.crown:
     case STATE.goldCrown:
-      visual.crown = { shape: "natural", fill: planned ? "planned" : "gray", ...(detailed ? { detailed } : {}) };
+      visual.crown = {
+        shape: "natural",
+        fill: planned ? "planned" : "gray",
+        ...(detailed ? { detailed } : {}),
+      };
       clearCrownWork(visual);
       return;
     case STATE.bridge:
     case STATE.temporaryProsthesis: {
       const temporary = stateId === STATE.temporaryProsthesis;
-      const pontic = !visual.present && !visual.implant;
+      // A temporary unit or a denture can occupy a socket without a root.
+      const pontic = !visual.naturalRoot && !visual.implant;
+      clearCrownWork(visual);
       visual.present = true;
       visual.extraction = false;
       visual.bridge = { planned, temporary, pontic };
@@ -215,7 +235,6 @@ function applyState(
         fill: temporary ? "temporary" : planned ? "planned" : "gray",
         detailed,
       };
-      clearCrownWork(visual);
       return;
     }
     case STATE.dentures:
@@ -223,12 +242,12 @@ function applyState(
     case STATE.denturesFixed:
     case STATE.denturesPartialPlate:
     case STATE.partialDentures:
+      if (visual.implant) clearCrownWork(visual);
+      else clearSocket(visual);
       visual.present = true;
       visual.extraction = false;
       visual.dentures = { planned };
-      if (!visual.implant) visual.naturalRoot = false;
       visual.crown = { shape: "natural", fill: planned ? "planned" : "white" };
-      clearCrownWork(visual);
       return;
     case STATE.veneer:
       visual.veneer = { planned, detailed };
@@ -243,7 +262,6 @@ function applyState(
     case STATE.implantOnePhase:
       clearSocket(visual);
       visual.present = true;
-      visual.extraction = false;
       visual.implant = { onePhase: stateId === STATE.implantOnePhase, planned, detailed };
       return;
     case STATE.abutment:
@@ -259,15 +277,17 @@ function applyState(
       visual.healingCap = undefined;
       return;
     case STATE.healingScrew:
-    case STATE.gingivaFormer:
-      if (!visual.implant) {
-        clearSocket(visual);
-        visual.implant = { onePhase: false, planned: false };
-      }
+    case STATE.gingivaFormer: {
+      // A healing cap replaces the restoration but keeps the fixture.
+      const fixture = visual.implant ?? { onePhase: false, planned: false };
+      clearSocket(visual);
+      visual.implant = fixture;
       visual.present = true;
       visual.healingCap = { planned };
       return;
+    }
     case STATE.telescopicCrown:
+      clearCrownWork(visual);
       visual.crown = { shape: "telescopic", fill: planned ? "planned" : "gray" };
       return;
     case STATE.abutmentBar:
@@ -312,10 +332,15 @@ export function buildToothVisual(
   const own = entries.filter((entry) => entry.toothId === toothId);
   // Older imported plans store an empty source cell as this custom finding.
   // It is not an intact tooth and must not create anatomy or a status circle.
-  const unspecified = (entry: StatusEntry) => entry.stateId === STATE.customStatus
-    && (entry.baseTitle ?? entry.title) === "Not specified in source PDF";
-  if (own.some(unspecified) && own.every((entry) =>
-    entry.stateId === STATE.customStatus || GENERAL_STATE_IDS.includes(entry.stateId))) {
+  const unspecified = (entry: StatusEntry) =>
+    entry.stateId === STATE.customStatus &&
+    (entry.baseTitle ?? entry.title) === "Not specified in source PDF";
+  if (
+    own.some(unspecified) &&
+    own.every(
+      (entry) => entry.stateId === STATE.customStatus || GENERAL_STATE_IDS.includes(entry.stateId),
+    )
+  ) {
     clearSocket(visual);
   }
   let diagnosed = false;
@@ -324,7 +349,8 @@ export function buildToothVisual(
     applyState(visual, entry.stateId, false, entry.extraDiagnosis);
     if (entry.stateId !== STATE.intact && entry.stateId !== STATE.missing) diagnosed = true;
   }
-  if (own.some((entry) => !unspecified(entry) && GENERAL_STATE_IDS.includes(entry.stateId))) diagnosed = true;
+  if (own.some((entry) => !unspecified(entry) && GENERAL_STATE_IDS.includes(entry.stateId)))
+    diagnosed = true;
   const steps = planned
     .filter((step) => step.toothId === toothId)
     .sort(

@@ -22,28 +22,52 @@ describe("diagnosis drawings", () => {
   it("leaves an explicitly unspecified source cell blank, including after save/reload", () => {
     const entries = importedBridgeEntries().filter((entry) => entry.toothId === 22);
     const reloaded = entriesFromApi(22, entriesToApi(entries));
-    expect(buildToothVisual(22, reloaded)).toMatchObject({ present: false, naturalRoot: false, crown: { shape: "none" }, marker: "none" });
-    expect(buildToothVisual(22, reloaded, plan(22, 11, 13, 9))).toMatchObject({
-      present: true, implant: { planned: true }, abutment: { planned: true }, crown: { fill: "planned" }, marker: "planned",
+    expect(buildToothVisual(22, reloaded)).toMatchObject({
+      present: false,
+      naturalRoot: false,
+      crown: { shape: "none" },
+      marker: "none",
     });
-    expect(buildToothVisual(22, [...reloaded, at(22, 1)])).toMatchObject({ present: true, naturalRoot: true, marker: "none" });
+    expect(buildToothVisual(22, reloaded, plan(22, 11, 13, 9))).toMatchObject({
+      present: true,
+      implant: { planned: true },
+      abutment: { planned: true },
+      crown: { fill: "planned" },
+      marker: "planned",
+    });
+    expect(buildToothVisual(22, [...reloaded, at(22, 1)])).toMatchObject({
+      present: true,
+      naturalRoot: true,
+      marker: "none",
+    });
   });
 
   it("does not hide natural teeth for ordinary custom findings", () => {
-    expect(buildToothVisual(22, [{ toothId: 22, stateId: 208, title: "Review mobility" }])).toMatchObject({ present: true, naturalRoot: true, marker: "status" });
+    expect(
+      buildToothVisual(22, [{ toothId: 22, stateId: 208, title: "Review mobility" }]),
+    ).toMatchObject({ present: true, naturalRoot: true, marker: "status" });
   });
 
   it("retains every support, pontic and bridge connection in the imported full-mouth case", () => {
     const visuals = buildMouthVisuals(importedBridgeEntries());
     for (const tooth of [11, 13, 14, 17, 31, 33, 41, 43]) {
-      expect(visuals[tooth]).toMatchObject({ naturalRoot: false, implant: { planned: false }, abutment: { planned: false }, bridge: { pontic: false } });
+      expect(visuals[tooth]).toMatchObject({
+        naturalRoot: false,
+        implant: { planned: false },
+        abutment: { planned: false },
+        bridge: { pontic: false },
+      });
     }
     for (const tooth of [12, 15, 16, 32, 42]) {
       expect(visuals[tooth]).toMatchObject({ naturalRoot: false, bridge: { pontic: true } });
       expect(visuals[tooth].implant).toBeUndefined();
     }
-    expect(bridgeConnectors([18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28], visuals)).toHaveLength(6);
-    expect(bridgeConnectors([48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38], visuals)).toHaveLength(5);
+    expect(
+      bridgeConnectors([18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28], visuals),
+    ).toHaveLength(6);
+    expect(
+      bridgeConnectors([48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38], visuals),
+    ).toHaveLength(5);
   });
   it("hides a missing tooth and leaves its number plain", () => {
     expect(buildToothVisual(16, [at(16, 2)])).toMatchObject({ present: false, marker: "none" });
@@ -166,6 +190,35 @@ describe("treatment drawings", () => {
     expect(visual.crown.fill).toBe("temporary");
     expect(visual.bridge).toMatchObject({ temporary: true, planned: true });
   });
+
+  it.each([12, 924])("shows only the latest implant fitting after a cap (%i)", (cap) => {
+    const implant = [at(16, 11), at(16, 13), at(16, 15)];
+    const healing = buildToothVisual(16, implant, plan(16, cap));
+    expect(healing.implant).toMatchObject({ planned: false });
+    expect(healing.healingCap).toEqual({ planned: true });
+    expect(healing.abutment).toBeUndefined();
+    expect(healing.bridge).toBeUndefined();
+    expect(healing.crown.shape).toBe("none");
+
+    const restored = buildToothVisual(16, implant, plan(16, cap, 13, 15));
+    expect(restored.healingCap).toBeUndefined();
+    expect(restored.abutment).toEqual({ planned: true });
+    expect(restored.bridge).toMatchObject({ planned: true, pontic: false });
+  });
+
+  it("clears socket decorations when replacing an implant", () => {
+    const entries = [at(16, 11), at(16, 13), at(16, 15), at(16, 420)];
+    const visual = buildToothVisual(16, entries, plan(16, 320, 302, 11, 13, 9));
+    expect(visual).toMatchObject({
+      implant: { planned: true },
+      abutment: { planned: true },
+      crown: { fill: "planned" },
+    });
+    expect(visual.bar).toBeUndefined();
+    expect(visual.attachment).toBeUndefined();
+    expect(visual.drift).toBeUndefined();
+    expect(visual.bridge).toBeUndefined();
+  });
 });
 
 describe("links between teeth", () => {
@@ -184,5 +237,87 @@ describe("links between teeth", () => {
     const entries = [at(16, 2), at(16, 300), at(15, 2), at(15, 300), at(13, 2), at(13, 300)];
     const runs = dentureRuns(order, buildMouthVisuals(entries));
     expect(runs.map((run) => run.teeth)).toEqual([[16, 15], [13]]);
+  });
+
+  it("drops only the connector to an extracted or replaced pillar", () => {
+    const entries = [at(16, 19), at(16, 15), at(15, 2), at(15, 15), at(14, 19), at(14, 15)];
+    for (const steps of [plan(16, 33), plan(16, 33, 11), plan(16, 9), plan(16, 300)]) {
+      const visuals = buildMouthVisuals(entries, steps);
+      expect(visuals[16].bridge).toBeUndefined();
+      expect(bridgeConnectors(order, visuals)).toEqual([
+        { from: 15, to: 14, planned: false, temporary: false },
+      ]);
+    }
+  });
+
+  it("removes only the treated denture unit and leaves no stump in an empty socket", () => {
+    const entries = [16, 15, 14].flatMap((n) => [at(n, 2), at(n, 300)]);
+    const visuals = buildMouthVisuals(entries, plan(15, 200));
+    expect(dentureRuns(order, visuals).map((run) => run.teeth)).toEqual([[16], [14]]);
+    expect(visuals[15]).toMatchObject({
+      present: false,
+      extraction: false,
+      crown: { shape: "none" },
+    });
+  });
+
+  it("removing a crown exposes its implant and abutment without a natural stump", () => {
+    const entries = [at(16, 11), at(16, 13), at(16, 9)];
+    expect(buildToothVisual(16, entries, plan(16, 200))).toMatchObject({
+      present: true,
+      implant: { planned: false },
+      abutment: { planned: false },
+      crown: { shape: "none" },
+    });
+  });
+
+  it("preserves the supports when a mixed bridge is removed", () => {
+    const entries = [
+      at(16, 11),
+      at(16, 13),
+      at(16, 15),
+      at(15, 2),
+      at(15, 15),
+      at(14, 19),
+      at(14, 15),
+    ];
+    const visuals = buildMouthVisuals(
+      entries,
+      [16, 15, 14].flatMap((n) => plan(n, 200)),
+    );
+    expect(bridgeConnectors(order, visuals)).toEqual([]);
+    expect(visuals[16]).toMatchObject({
+      present: true,
+      implant: { planned: false },
+      abutment: { planned: false },
+      crown: { shape: "none" },
+    });
+    expect(visuals[15]).toMatchObject({ present: false, crown: { shape: "none" } });
+    expect(visuals[14]).toMatchObject({ naturalRoot: true, crown: { shape: "filed" } });
+  });
+
+  it("replaces a denture with a temporary then final bridge on implant supports", () => {
+    const entries = [
+      at(16, 11),
+      at(16, 13),
+      at(16, 300),
+      at(15, 2),
+      at(15, 300),
+      at(14, 2),
+      at(14, 300),
+    ];
+    const visuals = buildMouthVisuals(entries, [
+      ...plan(16, 315, 15),
+      ...plan(15, 315, 15),
+      ...plan(14, 11, 13, 315, 15),
+    ]);
+    expect(dentureRuns(order, visuals)).toEqual([]);
+    expect(visuals[16].abutment).toEqual({ planned: false });
+    expect(visuals[15].bridge).toMatchObject({ pontic: true, temporary: false });
+    expect(visuals[14].abutment).toEqual({ planned: true });
+    expect(bridgeConnectors(order, visuals)).toEqual([
+      { from: 16, to: 15, planned: true, temporary: false },
+      { from: 15, to: 14, planned: true, temporary: false },
+    ]);
   });
 });

@@ -8,7 +8,6 @@ import {
   type ToothVisual,
 } from "@/lib/dental/tooth-visual";
 import { cn } from "@/lib/utils";
-import { VIEW_H, toothGeometry } from "./tooth-geometry";
 import { ODONTOGRAM_COLORS, ToothGraphic } from "./ToothGraphic";
 
 export const UPPER_ROW = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
@@ -29,48 +28,35 @@ interface Props {
 
 const C = ODONTOGRAM_COLORS;
 
-// Height of a horizontal line through the tooth, as a share of the tooth box,
-// for the upper (crown at the bottom) or lower (crown at the top) jaw.
-function crownLevel(tooth: number, upper: boolean) {
-  const g = toothGeometry(tooth);
-  const share = (g.neckY + g.edgeY) / 2 / VIEW_H;
-  return `${(upper ? share : 1 - share) * 100}%`;
-}
-
 // The denture gum runs at one height across the row, just above the crowns.
 function gumLevel(upper: boolean) {
   return upper ? "57%" : "43%";
 }
 
-// Two thin parallel lines from this tooth's centre to the next one; the
-// crowns are drawn over them so only the gap between the units shows.
+// Keep a common connector height across the arch, even between unlike
+// crowns. The crowns overlap the two ends of the slightly arched link.
 function Connector({
-  tooth,
   planned,
   temporary,
   upper,
 }: {
-  tooth: number;
   planned: boolean;
   temporary: boolean;
   upper: boolean;
 }) {
-  const color = temporary ? "#D9B58A" : planned ? C.plannedLine : C.outline;
+  const color = temporary ? C.temporary : planned ? C.planned : C.prosthesis;
+  const path = upper ? "M0 5 Q10 0 20 5" : "M0 1 Q10 6 20 1";
   return (
     <svg
       aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 h-[6px] w-full -translate-y-1/2"
-      style={{ top: crownLevel(tooth, upper) }}
+      className="pointer-events-none absolute left-1/2 h-[8%] w-full -translate-y-1/2 overflow-visible"
+      style={{ top: upper ? "78%" : "21%" }}
       viewBox="0 0 20 6"
       preserveAspectRatio="none"
       data-bridge-connector="true"
     >
-      <path
-        d="M0 1.6 H20 M0 4.4 H20"
-        stroke={color}
-        strokeWidth={1}
-        vectorEffect="non-scaling-stroke"
-      />
+      <path d={path} fill="none" stroke={C.outline} strokeWidth={4} />
+      <path d={path} fill="none" stroke={color} strokeWidth={2} />
     </svg>
   );
 }
@@ -209,7 +195,6 @@ function Row({
               )}
               {linkRight && (
                 <Connector
-                  tooth={tooth}
                   planned={linkRight.planned}
                   temporary={linkRight.temporary}
                   upper={upper}

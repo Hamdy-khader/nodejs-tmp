@@ -32,3 +32,7 @@ dist-ssr
 *.sw?
 .lovable
 .claude
+
+# Local, de-identified reference charts and visual comparisons.
+/.chart-references/
+/.chart-report/
