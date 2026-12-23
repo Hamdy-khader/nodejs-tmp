@@ -159,10 +159,15 @@ describe("mixed supports and pontics across both arches", () => {
       expect(mouth[last], where).toMatchObject({
         naturalRoot: false,
         implant: { planned: false },
-        abutment: { planned },
         bridge: { pontic: false },
       });
-      expect(mouth[last].healingCap, where).toBeUndefined();
+      if (planned) {
+        expect(mouth[last].abutment, where).toEqual({ planned: true });
+        expect(mouth[last].healingCap, where).toBeUndefined();
+      } else {
+        expect(mouth[last].abutment, where).toBeUndefined();
+        expect(mouth[last].existingPreparation, where).toBe(true);
+      }
       expect(
         arch.filter((id) => mouth[id].bridge?.pontic),
         where,

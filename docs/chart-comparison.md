@@ -36,3 +36,20 @@ Open a step directly with a fragment such as `index.html#supports-07/16`. The la
 | `renewal-01` through `renewal-22` | Start another empty plan on the final matrix diagnosis. Compare removal, temporary units, extractions, replacement implants, an overdenture, and post preparation after a crown. |
 
 Each planned bridge selection has an identifier saved on its per-tooth items. The visual engine uses shared membership for overlapping spans. Older plans without identifiers can only infer groups from consecutive items of one type within a visit. A single legacy run can represent multiple original selections.
+
+### Remaining 48 reference steps
+
+Use a test patient and capture the whole chart after each selection, including removals. Keep the same crop, scale and row spacing for the entire series. Compare with the previous release and the current working copy against the same references before updating the baseline.
+
+| Steps | What to inspect |
+| --- | --- |
+| `replacement-01` to `06` | Implant cap, abutment, temporary bridge and definitive bridge on 14–16. |
+| `midline-01` to `07` | Missing units with and without a recorded preparation. Remove the bridge and inspect each support. |
+| `central-01` to `08` | Implant and tooth supports across the midline, with separate temporary and permanent replacements. |
+| `dentures-01` to `06` | Split and remove a partial denture before drawing replacement implants and a bridge. |
+| `layers-01` to `09` | Stack caries, treated canals, posts and crowns, then extract and rebuild on implants. |
+| `canals-01` to `04` | Compare planned canals, posts and crowns with existing work on the same teeth. |
+| `surfaces-01` to `04` | Amalgam on M/D, caries on posterior O and composite on L/B. A general filling follows the marked faces. |
+| `arches-02` to `05` | Follow the supports and separate bridge spans between the original first and last frames. |
+
+A full set of references covers the scripted steps only. Use `npm run compare:charts -- --strict` to check pixel equality independently of the per-tooth regression check.

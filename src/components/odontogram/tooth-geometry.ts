@@ -179,6 +179,7 @@ export interface ToothGeometry {
   /** True for 2x/3x: drawn mirrored so mesial faces the midline. */
   mirrored: boolean;
   back: boolean;
+  naturalOffset?: string;
   cx: number;
   /** Where crown meets root. */
   neckY: number;
@@ -209,11 +210,40 @@ export interface ToothGeometry {
   telescopic: string;
   /** Centre of each surface spot. */
   surface: Record<"M" | "D" | "O" | "B", Point>;
+  /** Horizontal and vertical radii of the occlusal surface in the crown. */
+  occlusal: { rx: number; ry: number; angle: number };
   /** Spot drawn when no surface was picked. */
   defaultSurface: "M" | "O";
 }
 
 const r = (value: number) => Math.round(value * 100) / 100;
+
+// Contact points follow the slope of each crown. The whole SVG, including
+// mesial and distal markings, is reflected on the opposite side of the arch.
+function crownSurfaces(upper: boolean, position: number, cx: number, half: number) {
+  const i = position - 1;
+  const mesialY = (
+    upper ? [66.5, 67, 64, 66, 68, 67.5, 67, 69] : [64, 63, 63, 62.5, 63, 63, 64, 67]
+  )[i];
+  const distalY = (
+    upper ? [67, 66, 62, 66.5, 65.5, 64, 62.5, 67] : [64, 61, 59, 62, 62, 65, 65, 66]
+  )[i];
+  const occlusal = position >= 4 ? position - 4 : 0;
+  const tipX = (upper ? [20, 21.5, 18, 18, 18] : [21, 21.5, 20, 20, 21.5])[occlusal];
+  const tipY = (upper ? [78.5, 79, 77.5, 76.5, 77] : [75.5, 76, 74.5, 75, 75])[occlusal];
+  const rx = (upper ? [5, 4.7, 6.6, 7, 5] : [5, 5.4, 7.5, 6.6, 6])[occlusal];
+  const ry = (upper ? [9, 8, 12, 10, 7] : [9, 10, 10, 9, 7.5])[occlusal];
+  const mid = upper && position === 5 ? cx + 1.5 : cx;
+  return {
+    surface: {
+      M: { x: r(mid + half - 3.7), y: mesialY },
+      D: { x: r(mid - half + 3.7), y: distalY },
+      O: { x: tipX, y: tipY },
+      B: { x: r(cx), y: upper ? 64.5 : 61.5 },
+    },
+    occlusal: { rx, ry, angle: upper && position === 7 ? 15 : 0 },
+  };
+}
 
 // Incisors widen towards the biting edge, canines are widest in the middle,
 // back teeth bulge just below the neck.
@@ -263,26 +293,108 @@ function crownPath(cx: number, neckY: number, spec: ToothSpec) {
 
 // Lower molars share a broad root trunk before dividing into two curved roots.
 // Drawing two separate straight cones loses that furcation and looks like fangs.
-function molarRoots(cx: number, neckY: number, spec: ToothSpec) {
-  const left = cx - spec.neckW / 2;
-  const right = cx + spec.neckW / 2;
-  const [distal, mesial] = spec.roots;
-  const dx = r(left + spec.neckW * distal.apexX);
-  const mx = r(left + spec.neckW * mesial.apexX);
-  const dy = neckY - distal.length;
-  const my = neckY - mesial.length;
-  return `M${left} ${neckY + 1}
-    C${left - 1} ${neckY - 8} ${left - 2} ${dy + 7} ${dx - 2} ${dy + 2}
-    Q${dx} ${dy - 2} ${dx + 2} ${dy + 2}
-    C${dx + 3} ${dy + 7} ${cx - 10} ${neckY - 11} ${cx - 1} ${neckY - 11}
-    C${cx + 7} ${neckY - 11} ${mx - 1} ${my + 10} ${mx - 2} ${my + 4}
-    Q${mx - 3} ${my - 2} ${mx + 2} ${my + 1}
-    C${right} ${my + 6} ${right} ${neckY - 8} ${right} ${neckY + 1} Z`;
+function lowerMolar(position: number) {
+  if (position === 6) {
+    return {
+      root: `M6 55 C7 45 4 20 11 22 C16 23 10 43 18 43
+             C28 43 20 24 21 18 Q22 13 27 18 Q32 25 33.5 54Z`,
+      crown: `M6 53 C3 60 1 72 7 75 C13 78 17 72 23 74 C34 77 40 77 37 60
+              Q36 56 33 52 C28 56 20 51 15 51 Q11 51 6 53Z`,
+    };
+  }
+  if (position === 7) {
+    return {
+      root: `M7 56 C5 45 7 31 13 26 Q17 22 16 31
+             C15 38 14 46 20 45 C29 45 24 26 24 22 Q24 15 29 23
+             Q36 32 32 55Z`,
+      crown: `M7 55 C3 61 3 77 12 76 C20 74 19 76 26 76
+              C37 77 37 61 32 54 Q28 51 23 53 Q16 56 7 55Z`,
+    };
+  }
+  return {
+    root: `M10 56 C9 48 4 36 11 30 Q15 26 14 36 C12 48 27 50 23 36
+           Q18 24 22 25 C32 28 35 44 32 56Z`,
+    crown: `M10 55 C6 64 6 77 17 76 Q22 74 28 76 C37 76 37 62 32 55
+            C25 50 22 57 10 55Z`,
+  };
 }
+
+// Profiles are in local tooth coordinates before reflection. The distal
+// outline ends at the mesial neck, whose height depends on exposure.
+interface RootProfile {
+  rootContour?: string;
+  canalX: number;
+  curve: string;
+}
+
+const lateral: RootProfile = {
+  rootContour: "C13 41 14 22 15.5 18 Q17 15.5 19 18 C23 24 25 34 27.5",
+  canalX: 21,
+  curve: "Q21.5 34 18.8 23",
+};
+const canine: RootProfile = {
+  rootContour: "C11 32 11 10 12.5 5 Q14 1.5 16 6 C19 17 24 36 27.75",
+  canalX: 19,
+  curve: "Q19 32 15.5 7",
+};
+const central: RootProfile = {
+  rootContour: "C14 43 15.5 24 17 20 Q18.5 16.5 20.5 20 C24 25 25 40 26.5",
+  canalX: 22,
+  curve: "Q23.5 37 21 20",
+};
+const firstPremolar: RootProfile = { canalX: 20.5, curve: "Q20.8 35 19.25 17" };
+const secondPremolar: RootProfile = { canalX: 20.5, curve: "Q18 34 20 19" };
+const profiles: Partial<Record<number, RootProfile>> = {
+  12: lateral,
+  22: lateral,
+  13: canine,
+  23: canine,
+  15: {
+    rootContour: "C15 33 16.7 16 18.5 13 Q20 9.5 22 13 C26 23 28 39 28.5",
+    canalX: 22,
+    curve: "Q22 29 20 16",
+  },
+  31: central,
+  41: central,
+  42: {
+    rootContour: "C15.5 40 14 19 16 14 Q17 11 19 14 C25 22 27 38 29",
+    canalX: 22,
+    curve: "Q22.5 38 19.5 16",
+  },
+  34: firstPremolar,
+  44: firstPremolar,
+  35: secondPremolar,
+  45: secondPremolar,
+};
+
+// Local registration of the illustrated roots in the 40 × 80 grid.
+// The offset applies to the whole natural tooth irrespective of treatment.
+const naturalOffsets: Partial<Record<number, [number, number]>> = {
+  12: [0.5, 0.75],
+  13: [0.75, 0.75],
+  14: [0.25, 0.75],
+  15: [1, 1.25],
+  18: [0.25, 1.25],
+  22: [-0.25, 0.5],
+  23: [0.25, 0.75],
+  24: [0, 0.75],
+  27: [-0.5, 0.25],
+  28: [-0.5, 1.25],
+  36: [-0.45, 0.25],
+  37: [-0.45, 0.75],
+  38: [-0.45, 0.75],
+  41: [0.25, -0.25],
+  42: [0.25, 0.5],
+  45: [1, -0.75],
+  46: [-0.15, 0.15],
+  47: [-0.15, 0.15],
+  48: [0.1, 0.9],
+};
 
 // A root tapers from its span at the neck to a narrow rounded apex. Its two
 // sides bend towards the apex so multi-rooted teeth spread like real roots.
 function rootPath(
+  profile: RootProfile | undefined,
   cx: number,
   neckY: number,
   spec: ToothSpec,
@@ -303,6 +415,7 @@ function rootPath(
   const curved = exposed && spec.roots.length === 1;
   const end = r(neckY + (curved ? (upper ? 5 : 1) : 0.5));
   const margin = curved ? ` Q${cx} ${neckY - 7} ${r(x0)} ${end}` : "";
+  if (profile?.rootContour) return `M${r(x0)} ${end} ${profile.rootContour} ${end}${margin} Z`;
   return (
     `M${r(x0)} ${end}` +
     ` C${r(x0 - span * 0.04)} ${r(neckY - L * 0.32)} ${r(ax - tip - span * 0.12)} ${r(top + L * 0.38)} ${r(ax - tip)} ${r(top + 1.4)}` +
@@ -335,21 +448,49 @@ function canalPath(
 }
 
 function canalLine(
+  profile: RootProfile | undefined,
   cx: number,
   neckY: number,
   spec: ToothSpec,
   root: ToothSpec["roots"][number],
   exposedEnd: number | undefined,
 ) {
+  // A canal can bow away from the line between the neck and root tip.
+  // Use the same path under a crown and shorten only the exposed end.
+  if (profile) return `M${profile.canalX} ${exposedEnd ?? neckY + 1} ${profile.curve}`;
   const neckLeft = cx - spec.neckW / 2;
   const mid = neckLeft + spec.neckW * ((root.from + root.to) / 2);
   const ax = neckLeft + spec.neckW * root.apexX;
   const top = neckY - root.length + 2.2;
   const L = root.length;
-  const start = exposedEnd !== undefined
-    ? `M${r(mid)} ${r(exposedEnd)}`
-    : `M${r(cx)} ${r(neckY + 4)} L${r(mid)} ${r(neckY)}`;
+  const start =
+    exposedEnd !== undefined
+      ? `M${r(mid)} ${r(exposedEnd)}`
+      : `M${r(cx)} ${r(neckY + 4)} L${r(mid)} ${r(neckY)}`;
   return `${start} C${r(mid)} ${r(neckY - L * 0.35)} ${r((mid + ax) / 2)} ${r(top + L * 0.25)} ${r(ax)} ${r(top)}`;
+}
+
+// The first upper premolar has two overlapping roots in this projection.
+// The shorter canal ends behind the main root rather than running through
+// the outer margin of the crown.
+function upperPremolar(neck: number, exposed: boolean) {
+  const end = exposed ? neck - 1 : neck;
+  return {
+    roots: [
+      `M18 ${neck} Q18 35 20 17 C21 12 25 13 26 17 Q29 24 28.5 ${neck} Z`,
+      `M11 ${neck} C15 33 13 14 17 13 S21 27 23 32 L27.5 ${neck} Z`,
+    ],
+    canalLines: [`M19.5 ${end} Q20 35 17.5 16`, "M26 37 Q25.5 20 23.5 16"],
+  };
+}
+
+// The two mandibular canals bend away from the fork and then back
+// towards their apices. Both stay in their own root up to the neck.
+function lowerMolarLines(neck: number, position: number, exposed: boolean) {
+  const y = neck - (exposed ? 0.5 : 0);
+  if (position === 6) return [`M12 ${y} C10 48 6 34 10 24`, `M28 ${y} C30 40 29 25 23 18`];
+  if (position === 7) return [`M12 ${y} Q7 41 14 28`, `M28.5 ${y} Q32 35 25 20`];
+  return [`M15 ${y} Q7 41 11 34`, `M28 ${y} Q32 38 23 29`];
 }
 
 // Upper molars have two curved outer roots in front of a shorter visible
@@ -400,7 +541,7 @@ function postGeometry(
   const molar = position >= 6;
   const half = spec.neckW / 2;
   const end = (upper ? 71 : position === 1 ? 75 : 74) - (position === 8 ? 1 : 0);
-  const shoulder = neckY + (molar ? 0 : 2.5);
+  const shoulder = neckY + (molar ? (upper ? 0 : -1.5) : 2.5);
   const tip = molar ? 5.6 : position === 1 ? (upper ? 4.7 : 4.2) : 3.8;
   const taper = end - (molar ? 6 : 7.5);
   const core = `M${r(cx - half)} ${r(shoulder)}
@@ -412,12 +553,13 @@ function postGeometry(
     .map((side) => {
       const x = cx + side * half * 0.6;
       const root = side === 1 ? spec.roots.at(-1)! : spec.roots[0];
-      const reach = root.length * (molar ? 0.38 : 0.31);
-      const apex = molar ? x + side * 1.5 : cx + (root.apexX - 0.5) * half * 0.6;
+      const reach = root.length * (molar ? (upper ? 0.38 : 0.46) : 0.31);
+      const apex = molar ? x + side * (upper ? 1.5 : 2) : cx + (root.apexX - 0.5) * half * 0.6;
       const radius = molar ? 2.5 : 1.9;
-      return `M${r(x - radius)} ${r(neckY + 2)} L${r(apex - 0.8)} ${r(neckY - reach)}
+      const start = molar && !upper ? shoulder + 1 : neckY + 2;
+      return `M${r(x - radius)} ${r(start)} L${r(apex - 0.8)} ${r(neckY - reach)}
       Q${r(apex)} ${r(neckY - reach - 1)} ${r(apex + 0.8)} ${r(neckY - reach)}
-      L${r(x + radius)} ${r(neckY + 2)} Z`;
+      L${r(x + radius)} ${r(start)} Z`;
     })
     .join(" ");
   return { core, post };
@@ -443,20 +585,37 @@ export function toothGeometry(toothId: number, exposed = false): ToothGeometry {
   const wornY = neckY + crownHalfH * 0.55;
   // The mesial-occlusal corner is broken off along a straight diagonal.
   const fracture = `M${r(cx - spec.neckW / 2)} ${r(neckY)} C${r(cx - half - 0.8)} ${r(neckY + crownHalfH * 0.22)} ${r(cx - half)} ${r(neckY + crownHalfH * 0.3)} ${r(cx - half)} ${r(neckY + crownHalfH * 0.5)} L${r(cx - half)} ${r(edgeY - 3)} Q${r(cx - half)} ${r(edgeY)} ${r(cx - half + 3)} ${r(edgeY)} L${r(cx - half * 0.15)} ${r(edgeY)} L${r(cx + half)} ${r(neckY + crownHalfH * 0.38)} C${r(cx + half)} ${r(neckY + crownHalfH * 0.2)} ${r(cx + spec.neckW / 2 + 0.8)} ${r(neckY + crownHalfH * 0.1)} ${r(cx + spec.neckW / 2)} ${r(neckY)} Q${r(cx)} ${r(neckY - 2.6)} ${r(cx - spec.neckW / 2)} ${r(neckY)} Z`;
-  const stumpW = spec.neckW * 0.72;
+  // An exposed preparation has a broad curved shoulder and a narrow
+  // rounded stump. Lower teeth are flipped with the rest of the arch.
+  const neckHalf = spec.neckW / 2;
+  const stumpHalf = r(neckHalf * (position >= 6 ? 0.44 : 0.46));
+  const end = upper ? 70.5 : 74;
+  const shoulder = Math.max(neckY + 1, upper ? 56 : 57);
+  const taper = end - 8;
+  const filed = `M${cx - neckHalf} ${neckY}
+    Q${cx} ${neckY - (position >= 6 ? 4 : 6)} ${cx + neckHalf} ${neckY}
+    L${cx + neckHalf} ${shoulder}
+    C${cx + neckHalf} ${shoulder + 2} ${cx + stumpHalf} ${taper - 2} ${cx + stumpHalf} ${taper}
+    L${cx + stumpHalf} ${end - 1} Q${cx} ${end + 1} ${cx - stumpHalf} ${end - 1}
+    L${cx - stumpHalf} ${taper}
+    C${cx - stumpHalf} ${taper - 2} ${cx - neckHalf} ${shoulder + 2} ${cx - neckHalf} ${shoulder} Z`;
   const stumpH = crownHalfH * 0.62;
-  const filed = `M${r(cx - spec.neckW / 2)} ${r(neckY)} L${r(cx - stumpW / 2)} ${r(neckY + stumpH)} Q${r(cx)} ${r(neckY + stumpH + 2)} ${r(cx + stumpW / 2)} ${r(neckY + stumpH)} L${r(cx + spec.neckW / 2)} ${r(neckY)} Z`;
   const rootCentre =
     cx + (upper && position === 7 ? 2.5 : toothId === 16 ? 1 : toothId === 26 ? -0.7 : 0);
   const postCentre = upper && position === 5 ? rootCentre + 2 : rootCentre;
   const { core, post } = postGeometry(postCentre, neckY, spec, upper, position);
   const upperRoots = upper && position >= 6 ? upperMolar(rootCentre, neckY, position) : undefined;
+  const lowerRoots = !upper && position >= 6 ? lowerMolar(position) : undefined;
+  const premolar = upper && position === 4 ? upperPremolar(neckY, exposed) : undefined;
   const inset = spec.roots.length === 1 ? (upper ? 2 : 4) : 0.5;
   const exposedEnd = exposed ? neckY - inset : undefined;
   const teleW = spec.neckW * 0.5;
   const telescopic = `M${r(cx - spec.neckW / 2)} ${r(neckY)} L${r(cx - teleW / 2)} ${r(neckY + stumpH + 2)} Q${r(cx)} ${r(neckY + stumpH + 4)} ${r(cx + teleW / 2)} ${r(neckY + stumpH + 2)} L${r(cx + spec.neckW / 2)} ${r(neckY)} Z`;
 
+  const offset = naturalOffsets[toothId];
+  const profile = profiles[toothId];
   const geometry: ToothGeometry = {
+    naturalOffset: offset ? `translate(${offset[0]} ${offset[1]})` : undefined,
     upper,
     mirrored: quadrant === 2 || quadrant === 3,
     back: position >= 4,
@@ -471,30 +630,30 @@ export function toothGeometry(toothId: number, exposed = false): ToothGeometry {
     edgeY,
     crownW: spec.crownW,
     crown: crownPath(cx, neckY, spec),
-    molarCrown: upperRoots?.crown,
+    molarCrown: upperRoots?.crown ?? lowerRoots?.crown,
     roots:
       upperRoots?.roots ??
-      (position >= 6
-        ? [molarRoots(cx, neckY, spec)]
-        : spec.roots.map((root) => rootPath(cx, neckY, spec, root, exposed, upper))),
-    canals: upperRoots
-      ? []
-      : spec.roots.map((root) => canalPath(cx, neckY, spec, root, exposedEnd ?? neckY + 0.5)),
+      premolar?.roots ??
+      (lowerRoots
+        ? [lowerRoots.root]
+        : spec.roots.map((root) => rootPath(profile, cx, neckY, spec, root, exposed, upper))),
+    canals:
+      upperRoots || lowerRoots || premolar
+        ? []
+        : spec.roots.map((root) => canalPath(cx, neckY, spec, root, exposedEnd ?? neckY + 0.5)),
     canalLines:
       upperRoots?.canalLines ??
-      spec.roots.map((root) => canalLine(cx, neckY, spec, root, exposedEnd)),
+      premolar?.canalLines ??
+      (position >= 6
+        ? lowerMolarLines(neckY, position, exposed)
+        : spec.roots.map((root) => canalLine(profile, cx, neckY, spec, root, exposedEnd))),
     worn: `${crownPath(cx, neckY, { ...spec, crownH: wornY - neckY, cusps: 0 })}`,
     fractured: fracture,
     filed,
     core,
     post,
     telescopic,
-    surface: {
-      M: { x: r(cx + half - 3.4), y: r(neckY + crownHalfH * 0.52) },
-      D: { x: r(cx - half + 3.4), y: r(neckY + crownHalfH * 0.52) },
-      O: { x: r(cx), y: r(edgeY - 3.6) },
-      B: { x: r(cx), y: r(neckY + crownHalfH * 0.5) },
-    },
+    ...crownSurfaces(upper, position, cx, half),
     defaultSurface: position >= 4 ? "O" : "M",
   };
   cache.set(toothId, geometry);

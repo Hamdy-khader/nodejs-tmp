@@ -245,7 +245,9 @@ describe("treatment drawings", () => {
     const implant = [at(16, 11), at(16, 13), at(16, 15)];
     const healing = buildToothVisual(16, implant, plan(16, cap));
     expect(healing.implant).toMatchObject({ planned: false });
-    expect(healing.healingCap).toEqual({ planned: true });
+    expect(healing.healingCap).toEqual(
+      cap === 924 ? { planned: true, gingivaFormer: true } : { planned: true },
+    );
     expect(healing.abutment).toBeUndefined();
     expect(healing.bridge).toBeUndefined();
     expect(healing.crown.shape).toBe("none");

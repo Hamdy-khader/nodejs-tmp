@@ -9,7 +9,7 @@ export const ODONTOGRAM_COLORS = {
   prosthesis: "#DDDDDD",
   metal: "#5C5C5C",
   metalLine: "#3E3E3E",
-  caries: "#EF5B5B",
+  caries: "#FF8989",
   cariesLine: "#B32424",
   cariesBack: "#F6A9A9",
   composite: "#DCDCDC",
@@ -42,17 +42,19 @@ function spotStyle(spot: Spot) {
 function SpotShape({
   spot,
   at,
-  back,
+  occlusal,
   edgeY,
   crownW,
 }: {
   spot: Spot;
   at: Point;
-  back: boolean;
+  occlusal: ReturnType<typeof toothGeometry>["occlusal"];
   edgeY: number;
   crownW: number;
 }) {
   const style = spotStyle(spot);
+  const red = style.fill === C.caries;
+  const line = red ? 1.3 : 0.45;
   if (spot.kind === "inlay" || spot.kind === "onlay") {
     const w = crownW * (spot.kind === "onlay" ? 0.7 : 0.42);
     const top = edgeY - (spot.kind === "onlay" ? 9 : 8);
@@ -66,39 +68,42 @@ function SpotShape({
     );
   }
   if (spot.surface === "B" || spot.surface === "L") {
-    const back = spot.surface === "L";
+    const lingual = spot.surface === "L";
     return (
       <circle
         cx={at.x}
         cy={at.y}
-        r={3.3}
-        fill={back ? (spot.planned ? C.planned : C.cariesBack) : style.fill}
-        fillOpacity={back ? 0.75 : 1}
-        stroke={back ? "none" : style.stroke}
-        strokeWidth={0.8}
+        r={4.3}
+        fill={lingual && red ? C.cariesBack : style.fill}
+        fillOpacity={lingual ? 0.75 : 1}
+        stroke={lingual ? "none" : style.stroke}
+        strokeWidth={line}
       />
     );
   }
-  if (spot.surface === "O" || (!spot.surface && back)) {
-    const w = crownW * 0.34;
+  if (spot.surface === "O") {
+    const { rx, ry, angle } = occlusal;
     return (
       <path
-        d={`M${at.x - w / 2} ${edgeY - 0.4} Q${at.x - w / 2} ${edgeY - 7.5} ${at.x} ${edgeY - 7.5} Q${at.x + w / 2} ${edgeY - 7.5} ${at.x + w / 2} ${edgeY - 0.4} Z`}
+        d={`M${-rx} 0 C${-rx} ${-ry * 0.75} ${-rx * 0.6} ${-ry} 0 ${-ry}
+          S${rx} ${-ry * 0.75} ${rx} 0 Q0 1.2 ${-rx} 0Z`}
+        transform={`translate(${at.x} ${at.y}) rotate(${angle})`}
         fill={style.fill}
         stroke={style.stroke}
-        strokeWidth={0.8}
+        strokeWidth={line}
+        strokeLinejoin="round"
       />
     );
   }
-  // Mesial/distal: a half-moon against the side of the crown.
-  const side = at.x > VIEW_W / 2 ? 1 : -1;
-  const edgeX = at.x + side * 3.2;
+  const side = spot.surface === "M" ? 1 : -1;
   return (
     <path
-      d={`M${edgeX} ${at.y - 3.4} Q${at.x - side * 2.8} ${at.y - 3.4} ${at.x - side * 2.8} ${at.y} Q${at.x - side * 2.8} ${at.y + 3.4} ${edgeX} ${at.y + 3.4} Z`}
+      d="M2.6 -5.1 C-5.3 -5.1 -5.3 5.1 2.6 5.1 Q3.7 0 2.6 -5.1Z"
+      transform={`translate(${at.x} ${at.y}) scale(${side} 1)`}
       fill={style.fill}
       stroke={style.stroke}
-      strokeWidth={0.8}
+      strokeWidth={line}
+      strokeLinejoin="round"
     />
   );
 }
@@ -124,8 +129,7 @@ function Implant({
   onePhase,
   abutment,
   abutmentPlanned,
-  cap,
-  capPlanned,
+  gingivaFormer,
   detailed,
   layer,
 }: {
@@ -134,36 +138,37 @@ function Implant({
   onePhase: boolean;
   abutment: boolean;
   abutmentPlanned: boolean;
-  cap: boolean;
-  capPlanned: boolean;
+  gingivaFormer?: { planned: boolean };
   detailed: boolean;
   layer: "fixture" | "restoration";
 }) {
   const fill = planned ? C.planned : detailed ? C.caries : C.prosthesis;
   const line = planned ? C.plannedLine : detailed ? C.cariesLine : C.outline;
   const top = g.fixtureTop;
-  const bottom = top - 39.5;
-  const half = 6.2;
+  const bottom = top - 39.6;
+  const half = 6.3;
   // The lower jaw is vertically flipped by the parent group. Threads keep
   // the same slope in each half of the chart across the two jaws.
-  const slope = g.upper ? 1.4 : -1.4;
+  const slope = g.upper ? 1.2 : -1.2;
+  // Lower abutments flare closer to the fixture, with the same overall height.
+  const shoulder = g.upper ? 5 : 3.5;
   const threads = Array.from({ length: 6 }, (_, index) => top - 6 - index * 5.3);
   return (
     <g data-implant={layer === "fixture" ? "true" : undefined} data-implant-layer={layer}>
       {layer === "fixture" && (
         <>
           <path
-            d={`M${g.cx - half} ${top} L${g.cx - 3.7} ${bottom + 1} Q${g.cx} ${bottom} ${g.cx + 3.7} ${bottom + 1} L${g.cx + half} ${top} Z`}
+            d={`M${g.cx - half} ${top} L${g.cx - 3.6} ${bottom + 1} Q${g.cx} ${bottom} ${g.cx + 3.6} ${bottom + 1} L${g.cx + half} ${top} Z`}
             fill={fill}
             stroke={line}
-            strokeWidth={0.8}
+            strokeWidth={0.75}
           />
           {threads.map((y, i) => (
             <path
               key={y}
               d={`M${g.cx - half + 0.4 + i * 0.32} ${y + slope} L${g.cx + half - 0.6 - i * 0.32} ${y - slope}`}
               stroke={line}
-              strokeWidth={0.7}
+              strokeWidth={0.65}
             />
           ))}
         </>
@@ -171,21 +176,23 @@ function Implant({
       {layer === "restoration" && (abutment || onePhase) && (
         <path
           data-abutment="true"
-          d={`M${g.cx - 4} ${top} L${g.cx - 4} ${top + 4} L${g.cx - 6} ${top + 4} L${g.cx - 6} ${top + 7} L${g.cx - 3.4} ${top + 7} L${g.cx - 2.5} ${top + 14} Q${g.cx} ${top + 15} ${g.cx + 2.5} ${top + 14} L${g.cx + 3.4} ${top + 7} L${g.cx + 6} ${top + 7} L${g.cx + 6} ${top + 4} L${g.cx + 4} ${top + 4} L${g.cx + 4} ${top} Z`}
+          transform={`translate(${g.cx} ${top})`}
+          d={`M-3 0 V${shoulder} H-5.6 L-3 13.5 Q0 14 3 13.5 L5.6 ${shoulder} H3 V0 Z`}
           fill={(onePhase ? planned : abutmentPlanned) ? C.planned : C.prosthesis}
           stroke={(onePhase ? planned : abutmentPlanned) ? C.plannedLine : C.outline}
-          strokeWidth={0.8}
+          strokeWidth={0.7}
         />
       )}
-      {layer === "restoration" && cap && !abutment && !onePhase && (
+      {/* The healing screw is flush with the platform. Only a gingiva former protrudes. */}
+      {layer === "restoration" && gingivaFormer && !abutment && !onePhase && (
         <rect
           x={g.cx - 5.6}
           y={top}
           width={11.2}
           height={3}
           rx={1}
-          fill={capPlanned ? C.planned : "#C9C9C9"}
-          stroke={capPlanned ? C.plannedLine : C.outline}
+          fill={gingivaFormer.planned ? C.planned : "#C9C9C9"}
+          stroke={gingivaFormer.planned ? C.plannedLine : C.outline}
           strokeWidth={0.7}
         />
       )}
@@ -202,7 +209,9 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
   const g = toothGeometry(visual.toothId, visual.naturalRoot && visual.crown.shape === "none");
   const flip = g.upper ? "" : `translate(0 ${VIEW_H}) scale(1 -1)`;
   const mirror = g.mirrored ? `translate(${VIEW_W} 0) scale(-1 1)` : "";
-  const transform = [flip, mirror].filter(Boolean).join(" ") || undefined;
+  // Move the layers together so posts and crowns stay on the tooth axis.
+  const offset = visual.naturalRoot ? g.naturalOffset : undefined;
+  const transform = [flip, mirror, offset].filter(Boolean).join(" ") || undefined;
   const { crown } = visual;
   const showCrown = visual.present && crown.shape !== "none";
   const outline = visual.naturalRoot && g.molarCrown ? g.molarCrown : g.crown;
@@ -241,6 +250,13 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
         {visual.extraction && (
           <path
             d="M15.5 48.5 L24.5 57.5 M24.5 48.5 L15.5 57.5"
+            transform={
+              g.upper
+                ? g.mirrored
+                  ? "translate(0 0.65)"
+                  : "translate(1.25 0.85)"
+                : "translate(-0.65 -1.5)"
+            }
             stroke={C.plannedDark}
             strokeWidth={2.1}
             strokeLinecap="round"
@@ -272,8 +288,6 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
             onePhase={visual.implant.onePhase}
             abutment={!!visual.abutment}
             abutmentPlanned={!!visual.abutment?.planned}
-            cap={!!visual.healingCap}
-            capPlanned={!!visual.healingCap?.planned}
           />
         )}
         {visual.rootCanal &&
@@ -325,7 +339,7 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
                   key={index}
                   spot={{ ...spot, surface: surface as Spot["surface"] }}
                   at={at}
-                  back={g.back}
+                  occlusal={g.occlusal}
                   edgeY={g.edgeY}
                   crownW={g.crownW}
                 />
@@ -376,8 +390,9 @@ export function ToothGraphic({ visual }: { visual: ToothVisual }) {
             onePhase={visual.implant.onePhase}
             abutment={!!visual.abutment}
             abutmentPlanned={!!visual.abutment?.planned}
-            cap={!!visual.healingCap && !showCrown}
-            capPlanned={!!visual.healingCap?.planned}
+            gingivaFormer={
+              visual.healingCap?.gingivaFormer && !showCrown ? visual.healingCap : undefined
+            }
           />
         )}
         {/* The post and its core stay visible through a crown placed over them. */}

@@ -32,9 +32,11 @@ export interface ToothVisual {
   naturalRoot: boolean;
   implant?: { onePhase: boolean; planned: boolean; detailed?: boolean };
   abutment?: { planned: boolean };
-  healingCap?: { planned: boolean };
+  healingCap?: { planned: boolean; gingivaFormer?: true };
   rootCanal?: { planned: boolean; defective: boolean };
   post?: { planned: boolean };
+  /** A diagnosed Filed chip stays under an existing crown or bridge. */
+  existingPreparation?: true;
   pins?: { planned: boolean };
   crown: { shape: CrownShape; fill: CrownFill; detailed?: boolean };
   veneer?: { planned: boolean; detailed?: boolean };
@@ -66,13 +68,7 @@ const SURFACE_STATES: Record<number, SpotKind> = {
   [STATE.goldFilling]: "amalgam",
 };
 
-function surfaces(extraDiagnosis?: string): (Surface | undefined)[] {
-  const picked = (extraDiagnosis ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter((value): value is Surface => ["M", "O", "D", "L", "B"].includes(value));
-  return picked.length ? picked : [undefined];
-}
+const isSurface = (value: string): value is Surface => ["M", "O", "D", "L", "B"].includes(value);
 
 function natural(toothId: number): ToothVisual {
   return {
@@ -99,6 +95,7 @@ function clearSocket(visual: ToothVisual) {
   visual.healingCap = undefined;
   visual.rootCanal = undefined;
   visual.post = undefined;
+  visual.existingPreparation = undefined;
   visual.pins = undefined;
   visual.crown = { shape: "none", fill: "white" };
   visual.impacted = false;
@@ -129,11 +126,33 @@ function applyState(
   const kind = SURFACE_STATES[stateId];
   if (kind) {
     if (visual.crown.shape === "none") return;
-    for (const surface of surfaces(extraDiagnosis)) {
-      visual.spots = visual.spots.filter(
-        (spot) => !(spot.surface === surface && spot.kind !== kind),
+    const details = (extraDiagnosis ?? "")
+      .split(",")
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const picked = details.filter(isSurface);
+    // A surface locates an existing filling. Only a condition such as
+    // "Leaking" changes the colour of the existing material to red.
+    const highlight = detailed && (kind === "caries" || picked.length !== details.length);
+    const posterior = visual.toothId % 10 >= 4;
+    const fallback = posterior ? "O" : "M";
+    const drawable = (spot: Spot) =>
+      spot.kind !== "inlay" && spot.kind !== "onlay" && (posterior || spot.surface !== "O");
+    // A general filling follows the findings already marked on this tooth.
+    // An explicitly targeted filling replaces only the chosen surfaces.
+    if (planned && kind === "filling" && !picked.length && visual.spots.some(drawable)) {
+      visual.spots = visual.spots.map((spot) =>
+        drawable(spot) ? { kind, surface: spot.surface, planned: true } : spot,
       );
-      visual.spots.push({ kind, surface, planned, ...(detailed ? { detailed } : {}) });
+      return;
+    }
+    for (const surface of picked.length ? picked : [undefined]) {
+      visual.spots = visual.spots.filter((spot) =>
+        drawable(spot)
+          ? (spot.surface ?? fallback) !== (surface ?? fallback)
+          : spot.surface !== surface,
+      );
+      visual.spots.push({ kind, surface, planned, ...(highlight ? { detailed: true } : {}) });
     }
     return;
   }
@@ -205,6 +224,7 @@ function applyState(
     case STATE.onlayPreparation:
       if (stateId === STATE.postPreparation) {
         visual.post = undefined;
+        visual.existingPreparation = undefined;
         visual.crown = { shape: "none", fill: "white" };
         clearCrownWork(visual);
       }
@@ -214,6 +234,21 @@ function applyState(
       return;
     case STATE.filed:
     case STATE.prosthesisRemoval:
+      if (stateId === STATE.filed && !planned) visual.existingPreparation = true;
+      if (
+        stateId === STATE.prosthesisRemoval &&
+        visual.existingPreparation &&
+        visual.present &&
+        !visual.post &&
+        !visual.abutment &&
+        !visual.dentures
+      ) {
+        // Reveal the diagnosed preparation in grey. A filed bridge unit may
+        // have no natural root, so keep the underlying socket as recorded.
+        visual.crown = { shape: "filed", fill: "gray" };
+        clearCrownWork(visual);
+        return;
+      }
       if (!visual.naturalRoot && (visual.implant || visual.bridge || visual.dentures)) {
         // Removing a pontic leaves an empty space. An implant remains visible.
         visual.present = Boolean(visual.implant);
@@ -316,7 +351,8 @@ function applyState(
       clearSocket(visual);
       visual.implant = fixture;
       visual.present = true;
-      visual.healingCap = { planned };
+      visual.healingCap =
+        stateId === STATE.gingivaFormer ? { planned, gingivaFormer: true } : { planned };
       return;
     }
     case STATE.telescopicCrown:
@@ -384,6 +420,26 @@ export function buildToothVisual(
   }
   if (own.some((entry) => !unspecified(entry) && GENERAL_STATE_IDS.includes(entry.stateId)))
     diagnosed = true;
+  // A bridge on a site marked with bone loss can reveal a grey preparation
+  // instead of the automatically inferred support. Keep the saved diagnosis
+  // and any explicitly selected abutment intact.
+  if (
+    visual.bridge &&
+    !visual.bridge.temporary &&
+    own.some((entry) => entry.stateId === STATE.boneLoss)
+  ) {
+    const autoSupport =
+      visual.implant &&
+      own.some((entry) => entry.stateId === STATE.abutment && entry.auto) &&
+      !own.some((entry) => entry.stateId === STATE.abutment && !entry.auto);
+    if (
+      autoSupport ||
+      (visual.bridge.pontic && own.some((entry) => entry.stateId === STATE.missing))
+    ) {
+      visual.existingPreparation = true;
+      visual.abutment = undefined;
+    }
+  }
   const steps = planned
     .filter((step) => step.toothId === toothId)
     .sort(

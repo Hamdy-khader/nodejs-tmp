@@ -39,21 +39,31 @@ function Connector({
   planned,
   temporary,
   upper,
+  end,
 }: {
   planned: boolean;
   temporary: boolean;
   upper: boolean;
+  end?: "left" | "right";
 }) {
   const color = temporary ? C.temporary : planned ? C.planned : C.prosthesis;
   const path = upper ? "M0 5 Q10 0 20 5" : "M0 1 Q10 6 20 1";
+  // At a boundary, keep just the half of the arc inside the existing unit.
+  // A left-facing end shows the right half of the curve and vice versa.
+  const viewBox = end === "left" ? "10 0 10 6" : end === "right" ? "0 0 10 6" : "0 0 20 6";
   return (
     <svg
       aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 h-[8%] w-full -translate-y-1/2 overflow-visible"
+      className={cn(
+        "pointer-events-none absolute h-[8%] -translate-y-1/2",
+        end === "left" ? "left-0" : "left-1/2",
+        end ? "w-1/2 overflow-hidden" : "w-full overflow-visible",
+      )}
       style={{ top: upper ? "79%" : "21%" }}
-      viewBox="0 0 20 6"
+      viewBox={viewBox}
       preserveAspectRatio="none"
-      data-bridge-connector="true"
+      data-bridge-connector={end ? undefined : "true"}
+      data-bridge-end={end}
     >
       <path d={path} fill="none" stroke={C.outline} strokeWidth={3.6} />
       <path d={path} fill="none" stroke={color} strokeWidth={2} />
@@ -145,6 +155,9 @@ function Row({
         const visual = visuals[tooth];
         const isSelected = selected.includes(tooth);
         const linkRight = links.find((link) => link.from === tooth);
+        // A planned bridge next to an existing bridge leaves the grey end on
+        // the diagnostic side only. A standalone crown has no bridge end.
+        const existingBridge = visual.bridge && !visual.bridge.planned;
         const run = runs.find((candidate) => candidate.teeth.includes(tooth));
         const number = (
           <span
@@ -199,6 +212,12 @@ function Row({
                   temporary={linkRight.temporary}
                   upper={upper}
                 />
+              )}
+              {existingBridge && visuals[teeth[index - 1]]?.bridge?.planned && (
+                <Connector end="left" planned={false} temporary={false} upper={upper} />
+              )}
+              {existingBridge && visuals[teeth[index + 1]]?.bridge?.planned && (
+                <Connector end="right" planned={false} temporary={false} upper={upper} />
               )}
               <span className="relative z-10 block h-full w-full">
                 <ToothGraphic visual={visual} />

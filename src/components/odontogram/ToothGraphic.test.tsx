@@ -31,11 +31,17 @@ describe("imported bridge chart", () => {
 describe("additional diagnosis colors", () => {
   for (const stateId of [3, 4, 5, 18, 9, 15, 26, 11, 201]) {
     it.each(EXTRA_DIAGNOSIS[stateId].options.filter((option) => option !== "-"))(
-      `renders state ${stateId} with %s in red`,
+      `renders state ${stateId} with %s in the diagnosis colour`,
       (extraDiagnosis) => {
         const visual = buildToothVisual(16, [{ toothId: 16, stateId, extraDiagnosis }]);
         const svg = renderToStaticMarkup(<ToothGraphic visual={visual} />);
-        expect(svg).toMatch(new RegExp(`${ODONTOGRAM_COLORS.caries}|${ODONTOGRAM_COLORS.cariesLine}|${ODONTOGRAM_COLORS.cariesBack}`));
+        const red = new RegExp(`${ODONTOGRAM_COLORS.caries}|${ODONTOGRAM_COLORS.cariesLine}|${ODONTOGRAM_COLORS.cariesBack}`);
+        if ([4, 5].includes(stateId) && /^[MODLB]$/.test(extraDiagnosis)) {
+          expect(svg).not.toMatch(red);
+          expect(svg).toContain(stateId === 4 ? ODONTOGRAM_COLORS.metal : ODONTOGRAM_COLORS.composite);
+        } else {
+          expect(svg).toMatch(red);
+        }
         expect(visual.marker).toBe("detailed");
       },
     );

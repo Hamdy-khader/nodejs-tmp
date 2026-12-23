@@ -102,9 +102,10 @@ describe.each([...UPPER_ROW, ...LOWER_ROW])("drawing layers at FDI %i", (toothId
     expect(onePhase.layer("[data-abutment]")).toHaveAttribute("fill", C.planned);
     for (const cap of [12, 924]) {
       const { visual, layer } = draw(2, cap);
-      expect(visual.healingCap).toEqual({ planned: true });
+      expect(visual.healingCap?.planned).toBe(true);
       expect(layer("[data-implant] path")).toHaveAttribute("fill", C.prosthesis);
-      expect(layer("rect")).toHaveAttribute("fill", C.planned);
+      if (cap === 924) expect(layer("rect")).toHaveAttribute("fill", C.planned);
+      else expect(layer("rect")).toBeNull();
       expect(layer("[data-abutment]")).toBeNull();
     }
     for (const restoration of [9, 15]) {
@@ -120,6 +121,28 @@ describe.each([...UPPER_ROW, ...LOWER_ROW])("drawing layers at FDI %i", (toothId
       expect(visual.dentures).toEqual({ planned: true });
       expect(svg).not.toContain(C.root);
       expect(svg).toContain(C.planned);
+    }
+  });
+
+  it("keeps the fixture flush until the abutment is placed", () => {
+    const steps = (...ids: number[]) => ids.map((stateId) => ({ toothId, stateId }));
+    const render = (diagnosis: number[], planned: number[]) => {
+      const visual = buildToothVisual(toothId, steps(...diagnosis), steps(...planned));
+      return renderToStaticMarkup(<ToothGraphic visual={visual} />);
+    };
+    // Both the diagnosis and the proposed replacement keep the screw state,
+    // but the fixture outline is unchanged from the preceding implant step.
+    expect(render([11], [12])).toBe(render([11], []));
+    expect(render([11, 12], [])).toBe(render([11], []));
+    expect(render([2], [11, 12])).toBe(render([2], [11]));
+    const geometry = toothGeometry(toothId);
+    for (const restoration of [9, 15]) {
+      const svg = render([2], [11, 12, 13, restoration]);
+      expect(svg).toContain('data-crown="natural"');
+      expect(svg).toContain('data-abutment="true"');
+      expect(svg.indexOf("data-abutment")).toBeGreaterThan(svg.indexOf("data-crown"));
+      expect(svg).toContain(`translate(${geometry.cx} ${geometry.fixtureTop})`);
+      expect(svg).not.toContain("<rect");
     }
   });
 
